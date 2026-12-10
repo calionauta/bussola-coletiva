@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+*.log
+
+*.png
+.freebuff-site/
+site-build/
+.freebuff-site-id.txt
+.wrangler/

@@ -1,0 +1,10 @@
+{
+  "realtime": true,
+  "entrypoint": ".freebuff-site/worker.js",
+  "compatibilityDate": "2026-12-01",
+  "modules": [
+    { "name": "worker", "type": "esm", "path": ".freebuff-site/worker.js" }
+  ],
+  "assetsDirectory": "dist",
+  "spa": true
+}

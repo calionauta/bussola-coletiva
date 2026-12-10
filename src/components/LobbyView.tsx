@@ -1,0 +1,259 @@
+import { useState } from 'react';
+import { AVATARS } from '../api';
+import { useBellCountdown } from '../hooks';
+import type { CouncilSession, Player, PlayerRole, SessionAction } from '../types';
+import ConfirmSealModal from './ConfirmSealModal';
+import MaterialActorsSection from './MaterialActorsSection';
+import SetupModal from './SetupModal';
+
+interface Props {
+  session: CouncilSession;
+  me: Player | null;
+  busy: boolean;
+  onJoin: (name: string, avatar: string, role: PlayerRole) => void;
+  onAct: (action: SessionAction) => void;
+  onExit: () => void;
+}
+
+export default function LobbyView({ session, me, busy, onJoin, onAct, onExit }: Props) {
+  const [name, setName] = useState(me?.name ?? '');
+  const [avatar, setAvatar] = useState(me?.avatar ?? AVATARS[0]);
+  const [role, setRole] = useState<PlayerRole>(me?.role ?? 'councilor');
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [sealOpen, setSealOpen] = useState(false);
+  const remaining = useBellCountdown(session.bellEndsAt);
+
+  const councilors = session.players.filter((p) => p.role === 'councilor');
+  const readyCount = councilors.filter((p) => p.ready).length;
+
+  if (!me) {
+    return (
+      <div className="lobby">
+        <section className="panel checkin">
+          <p className="eyebrow">Check-in pessoal</p>
+          <h1>{session.theme || 'Conselho sem tema definido'}</h1>
+          <p className="muted">
+            {session.isSealed
+              ? 'As portas estão seladas. Você entra como observador.'
+              : 'Entre com seu nome real ou apelido. Cada nome é único nesta mesa: um crachá por pessoa.'}
+          </p>
+          <label className="field">
+            <span>Seu nome ou apelido</span>
+            <input
+              value={name}
+              maxLength={40}
+              disabled={session.isSealed}
+              placeholder="Como a mesa deve te chamar?"
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <div className="field">
+            <span>Seu avatar</span>
+            <div className="avatar-row">
+              {AVATARS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  className={`avatar ${avatar === option ? 'active' : ''}`}
+                  disabled={session.isSealed}
+                  onClick={() => setAvatar(option)}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span>Seu papel</span>
+            <div className="role-row">
+              <button
+                type="button"
+                className={`role ${role === 'councilor' ? 'active' : ''}`}
+                disabled={session.isSealed}
+                onClick={() => setRole('councilor')}
+              >
+                ✍️ Conselheiro Ativo
+              </button>
+              <button
+                type="button"
+                className={`role ${role === 'listener' ? 'active' : ''}`}
+                disabled={session.isSealed}
+                onClick={() => setRole('listener')}
+              >
+                👁️ Ouvinte
+              </button>
+            </div>
+          </div>
+          <div className="modal-actions">
+            <button type="button" className="btn btn-ghost" onClick={onExit}>
+              Sair
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || !name.trim()}
+              onClick={() => onJoin(name, avatar, session.isSealed ? 'listener' : role)}
+            >
+              Entrar na roda
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="lobby">
+      <section className="panel theme-card">
+        <div className="panel-head">
+          <h2>Tema do Conselho</h2>
+          {!session.isSealed && me.id === session.hostId && (
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setSetupOpen(true)}>
+              configurar
+            </button>
+          )}
+        </div>
+        <p className="theme-text">{session.theme || 'Ainda sem tema. Qual dilema compartilhado nos trouxe aqui?'}</p>
+        {!session.isSealed && me.id !== session.hostId && (
+          <p className="muted tiny">
+            Quem conduz pode ajustar o tema antes de selar. Quer mudar? Peça para essa pessoa.
+          </p>
+        )}
+      </section>
+
+      <MaterialActorsSection session={session} me={me} onAct={onAct} />
+
+      <section className="panel">
+        <header className="panel-head">
+          <h2>Quem está na mesa ({session.players.length})</h2>
+          <span className={`pill ${session.isSealed ? 'pill-sealed' : ''}`}>
+            {session.isSealed ? '🔒 selada' : `${readyCount}/${councilors.length} prontos`}
+          </span>
+        </header>
+        {session.players.length === 0 ? (
+          <p className="muted">
+            Só você até agora. Use “copiar link” no topo e envie o convite para o grupo. Quem receber o
+            link entra direto. Quem só tiver o código precisa pedir entrada.
+          </p>
+        ) : (
+          <ul className="player-grid">
+            {session.players.map((player) => (
+              <li key={player.id} className={`player-card ${player.id === me.id ? 'is-me' : ''}`}>
+                <span className="player-avatar">{player.avatar}</span>
+                <div className="player-info">
+                  <strong>{player.name}</strong>
+                  <span className="muted tiny">
+                    {player.role === 'councilor' ? '✍️ conselheiro ativo' : '👁️ ouvinte'}
+                    {player.id === session.hostId ? ' · 🧭 facilitador' : ''}
+                    {player.id === me.id ? ' · você' : ''}
+                  </span>
+                </div>
+                {player.role === 'councilor' && (
+                  <span className={`ready-dot ${player.ready ? 'on' : ''}`}>
+                    {player.ready ? 'pronto' : 'aguardando'}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {!session.isSealed && (
+        <section className="panel ignition">
+          <header className="panel-head">
+            <h2>Ignição consensual</h2>
+            <span className="muted tiny">sem facilitador humano</span>
+          </header>
+          {remaining > 0 ? (
+            <div className="bell-live">
+              <strong>🔔 As portas se fecham em {remaining}s</strong>
+              <p className="muted">
+                Quem precisar de mais tempo pode objetar uma única vez.
+                {session.extensionUsed ? ' A objeção protetora já foi usada.' : ''}
+              </p>
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="btn btn-warn"
+                  disabled={session.extensionUsed}
+                  onClick={() => onAct({ type: 'requestExtension', playerId: me.id })}
+                >
+                  Ainda não! (+45s)
+                </button>
+                {me.id === session.hostId ? (
+                  <button type="button" className="btn btn-ghost" onClick={() => setSealOpen(true)}>
+                    Selar agora
+                  </button>
+                ) : (
+                  <span className="muted tiny">Só quem conduz sela antes da hora. O sino fecha sozinho.</span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="muted">
+                Marque “estou pronto” quando estiver pronto. Quando todos os conselheiros ativos estiverem prontos, o
+                sino abre uma contagem de 10s e sela as portas.
+              </p>
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className={`btn ${me.ready ? 'btn-ghost' : 'btn-primary'}`}
+                  onClick={() =>
+                    onAct({ type: 'updateSelf', playerId: me.id, patch: { ready: !me.ready } })
+                  }
+                >
+                  {me.ready ? 'Não estou pronto' : 'Estou pronto'}
+                </button>
+                {me.id === session.hostId ? (
+                  <button type="button" className="btn btn-ghost" onClick={() => setSealOpen(true)}>
+                    Selar as portas agora
+                  </button>
+                ) : (
+                  <span className="muted tiny">Só quem conduz sela antes de todos prontos.</span>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      {session.isSealed && (
+        <section className="panel">
+          <p className="muted">
+            As portas estão seladas. Novos participantes entram apenas como observadores. O conselho está em curso.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => onAct({ type: 'setStage', stage: 'council', playerId: me.id })}
+          >
+            Entrar no Conselho →
+          </button>
+        </section>
+      )}
+
+      {sealOpen && (
+        <ConfirmSealModal
+          readyCount={readyCount}
+          councilorCount={councilors.length}
+          onCancel={() => setSealOpen(false)}
+          onConfirm={() => {
+            setSealOpen(false);
+            onAct({ type: 'seal' });
+          }}
+        />
+      )}
+
+      {setupOpen && (
+        <SetupModal
+          theme={session.theme}
+          disabled={session.isSealed}
+          onClose={() => setSetupOpen(false)}
+          onSave={(theme) => onAct({ type: 'setTheme', theme })}
+        />
+      )}
+    </div>
+  );
+}

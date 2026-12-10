@@ -1,6 +1,6 @@
 # Bússola Coletiva — Plataforma de Jogo do Wisdom Council Adaptado & Cartografia Sociotécnica
 
-Plataforma de jogo colaborativo virtual em tempo real que sintetiza a sabedoria do **Wisdom Council** e da **Facilitação Dinâmica (Wise Democracy / Jim Rough)**, enriquecida com a profundidade do **Deep Canvassing** (histórias de vida e vulnerabilidade segura), a **Ecoautoria / Práticas Narrativas com Testemunhas Externas** (selos estruturados e autorreflexão), o **Mapeamento de Rumos** (brechas de menor atrito) e a **Rota Experimental** (auditoria da Linha de Suprimentos: subsistência, combustível e equipamento), com **Espelho Empático com IA (Gemini 3.8 Flash)** e a **Cartografia de Controvérsias / Actor-Network Theory (Atores Não-Humanos e Matriz de Divergências Ativas)**.
+Plataforma de jogo colaborativo virtual em tempo real que sintetiza a sabedoria do **Wisdom Council** e da **Facilitação Dinâmica (Wise Democracy / Jim Rough)**, enriquecida com a profundidade do **Deep Canvassing** (histórias de vida e vulnerabilidade segura), a **Ecoautoria / Práticas Narrativas com Testemunhas Externas** (selos estruturados e autorreflexão), o **Mapeamento de Rumos** (brechas de menor atrito) e a **Rota Experimental** (auditoria da Linha de Suprimentos: subsistência, combustível e equipamento), com **Espelho Empático com IA (modelo opcional, endpoint compatível com OpenAI)** e a **Cartografia de Controvérsias / Actor-Network Theory (Atores Não-Humanos e Matriz de Divergências Ativas)**.
 
 ---
 
@@ -74,7 +74,7 @@ Para garantir clareza conceitual e técnica para qualquer desenvolvedor ou agent
     |---|---|---|---|---|
     | *"O time de Engenharia não concorda com o prazo X"* | `SLA < 2min` / `API Custo por Token` | *"Se até o dia 10 a API atingir 80% da cota mensal"* | Sofia (Engenharia) | *O projeto pausa imediatamente para reavaliação do conselho.* |
 - **Exportação & Ata**:
-  - As seções são incluídas na síntese do Gemini (`/api/synthesize-declaration`), na cópia para Área de Transferência em Markdown e na versão imprimível.
+  - As seções são incluídas na síntese com IA (`/api/synthesize-declaration`), na cópia para Área de Transferência em Markdown e na versão imprimível.
 
 ---
 

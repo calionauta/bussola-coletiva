@@ -1,0 +1,216 @@
+import { useState } from 'react';
+import type { CouncilSession, Player, SessionAction } from '../types';
+import DivergenceCard from './DivergenceCard';
+import DivergenceModal from './DivergenceModal';
+
+interface Props {
+  session: CouncilSession;
+  me: Player;
+  onAct: (action: SessionAction) => void;
+}
+
+export default function PactView({ session, me, onAct }: Props) {
+  const [bet, setBet] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [route, setRoute] = useState(session.route);
+  const councilors = session.players.filter((p) => p.role === 'councilor');
+
+  function addBet() {
+    if (!bet.trim()) return;
+    onAct({
+      type: 'addBet',
+      bet: {
+        id: crypto.randomUUID(),
+        text: bet.trim(),
+        authorName: me.name,
+      },
+    });
+    setBet('');
+  }
+
+  return (
+    <div className="pact">
+      <section className="panel pact-head">
+        <div>
+          <p className="eyebrow">Pactuação sem consenso cosmético</p>
+          <h1>{session.theme || 'Pacto do Conselho'}</h1>
+        </div>
+        <button type="button" className="btn btn-warn btn-solene" onClick={() => setModalOpen(true)}>
+          ⚡ Registrar Divergência Ativa (Objeção Real)
+        </button>
+      </section>
+
+      <div className="pact-columns">
+        <section className="panel pact-part part-a">
+          <header className="panel-head">
+            <h2>Parte A · Apostas Coletivas (Acordos Ativos)</h2>
+            <span className="count-badge">{session.bets.length}</span>
+          </header>
+          <p className="muted">O que o grupo decide experimentar e sustentar em conjunto.</p>
+
+          <ul className="bet-list">
+            {session.bets.map((item, index) => (
+              <li key={item.id} className="bet-item">
+                <span className="bet-index">{index + 1}</span>
+                <div>
+                  <p>{item.text}</p>
+                  <span className="muted tiny">proposto por {item.authorName}</span>
+                </div>
+              </li>
+            ))}
+            {session.bets.length === 0 && <li className="muted tiny">Nenhuma aposta ainda.</li>}
+          </ul>
+
+          <div className="inline-form">
+              <input
+                value={bet}
+                maxLength={600}
+                placeholder="O que vamos experimentar juntos?"
+                onChange={(event) => setBet(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    addBet();
+                  }
+                }}
+              />
+              <button type="button" className="btn btn-small" disabled={!bet.trim()} onClick={addBet}>
+                +
+              </button>
+            </div>
+
+          <div className="subpanel">
+            <h3>Rota Experimental</h3>
+            <label className="field">
+              <span>Ação específica</span>
+              <input
+                value={route.action}
+                placeholder="Ex.: Testar por 2 semanas e revisar juntos"
+                onChange={(event) => setRoute({ ...route, action: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>Contexto</span>
+              <input
+                value={route.context}
+                placeholder="Ex.: No nosso encontro de sábado, cuidando do tempo de cada pessoa"
+                onChange={(event) => setRoute({ ...route, context: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>Gatilho habitual</span>
+              <input
+                value={route.trigger}
+                placeholder="Ex.: Toda segunda, na revisão semanal"
+                onChange={(event) => setRoute({ ...route, trigger: event.target.value })}
+              />
+            </label>
+            <h3>Linha de Suprimentos</h3>
+            <div className="supply-row">
+              {(
+                [
+                  ['subsistence', 'Subsistência (tempo/descanso)'],
+                  ['fuel', 'Combustível (motivação/propósito)'],
+                  ['equipment', 'Equipamento (habilidades/ferramentas)'],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className={`supply ${route[key] ? 'on' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={route[key]}
+                    onChange={(event) => setRoute({ ...route, [key]: event.target.checked })}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <button type="button" className="btn btn-small" onClick={() => onAct({ type: 'setRoute', route })}>
+              Salvar rota
+            </button>
+          </div>
+        </section>
+
+        <section className="panel pact-part part-b">
+          <header className="panel-head">
+            <h2>Parte B · Divergências Mantidas</h2>
+            <span className="count-badge count-warn">{session.activeDivergences.length}</span>
+          </header>
+          <p className="muted">
+            Discordâncias legítimas não resolvidas viram postos de observação, com guardião e mandato de pausa.
+          </p>
+
+          {session.activeDivergences.length === 0 ? (
+            <p className="muted tiny">Nenhuma divergência mantida. Registre objeções reais antes de fechar o pacto.</p>
+          ) : (
+            <ul className="divergence-list">
+              {session.activeDivergences.map((d) => (
+                <DivergenceCard key={d.id} divergence={d} icon="🚨" showGuardian={false}>
+                  <div className="two-col">
+                    <label className="field">
+                      <span>Guardião do Alerta</span>
+                      <select
+                        value={d.guardianId ?? ''}
+                        onChange={(event) => {
+                          const player = session.players.find((p) => p.id === event.target.value);
+                          onAct({
+                            type: 'setDivergenceGuardian',
+                            divergenceId: d.id,
+                            guardianId: player ? player.id : null,
+                            guardianName: player ? player.name : '',
+                          });
+                        }}
+                      >
+                        <option value="">não designado</option>
+                        {councilors.map((player) => (
+                          <option key={player.id} value={player.id}>
+                            {player.avatar} {player.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="field">
+                      <span>Ação de Contingência / Mandato de Pausa</span>
+                      <input
+                        defaultValue={d.contingency}
+                        placeholder="Ex.: a decisão pausa até o conselho reavaliar"
+                        onBlur={(event) =>
+                          onAct({
+                            type: 'setDivergenceContingency',
+                            divergenceId: d.id,
+                            contingency: event.target.value,
+                          })
+                        }
+                      />
+                    </label>
+                  </div>
+                </DivergenceCard>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className="stage-footer">
+        <p className="muted">
+          A declaração final terá as duas metades: acordos ativos e divergências mantidas.
+        </p>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => onAct({ type: 'setStage', stage: 'declaration', playerId: me.id })}
+        >
+          Fechar o Conselho e gerar declaração →
+        </button>
+      </div>
+
+      {modalOpen && (
+        <DivergenceModal
+          session={session}
+          me={me}
+          onClose={() => setModalOpen(false)}
+          onSubmit={(divergence) => onAct({ type: 'addDivergence', divergence })}
+        />
+      )}
+    </div>
+  );
+}
