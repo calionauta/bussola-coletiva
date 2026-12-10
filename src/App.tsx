@@ -36,6 +36,22 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const seenRequests = useRef<Set<string>>(new Set());
   const bellOpen = useRef(false);
+  // Envio pendente de uma ação: o botão clicado mostra "enviando", os demais
+  // botões de ação travam e um aviso no topo fica visível até o servidor confirmar.
+  const [pendingType, setPendingType] = useState<string | null>(null);
+  const pendingRef = useRef(false);
+  const pending = pendingType !== null;
+  const sessionVersionRef = useRef<number | undefined>(undefined);
+
+  // Aplica a sala devolvida, sem deixar uma busca antiga (mais lenta) apagar
+  // um resultado mais novo que já chegou pela resposta do POST de quem clicou.
+  const applySession = useCallback((data: CouncilSession) => {
+    const version = data.version;
+    const current = sessionVersionRef.current;
+    if (typeof version === 'number' && typeof current === 'number' && version < current) return;
+    if (typeof version === 'number') sessionVersionRef.current = version;
+    setSession(data);
+  }, []);
 
   // identity is per room, saved locally on this browser only
   useEffect(() => {
@@ -52,6 +68,7 @@ export default function App() {
     setPlayerId(stored);
     setViewerId(stored);
     setRoomGone(false);
+    sessionVersionRef.current = undefined;
     const url = new URL(window.location.href);
     url.searchParams.set('sala', code);
     window.history.replaceState({}, '', url);
@@ -83,7 +100,7 @@ export default function App() {
     if (!code) return;
     try {
       const data = await api.getRoom(code);
-      setSession(data);
+      applySession(data);
       setError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Não foi possível carregar a sala.';
@@ -94,7 +111,7 @@ export default function App() {
         setSession(null);
       }
     }
-  }, [code]);
+  }, [code, applySession]);
 
   // Antes de entrar (check-in), ainda sem crachá: busca a sala para mostrar
   // o tema e saber se as portas selaram. Para assim que entra.
@@ -162,17 +179,28 @@ export default function App() {
     };
   }, [code, noKey, playerId, refresh]);
 
+  // Devolve true só quando o servidor confirma. Em erro, o texto digitado
+  // fica intacto nos formulários: quem chama só limpa o campo no sucesso.
+  // Enquanto um envio está pendente, outro clique é ignorado (sem duplicar).
   const act = useCallback(
-    async (action: SessionAction) => {
-      if (!code) return;
+    async (action: SessionAction): Promise<boolean> => {
+      if (!code || pendingRef.current) return false;
+      pendingRef.current = true;
+      setPendingType(action.type);
       try {
         const data = await api.act(code, action);
-        setSession(data);
+        applySession(data);
+        setError(null);
+        return true;
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Ação recusada pelo servidor.');
+        return false;
+      } finally {
+        pendingRef.current = false;
+        setPendingType(null);
       }
     },
-    [code],
+    [code, applySession],
   );
 
   const join = useCallback(
@@ -184,7 +212,7 @@ export default function App() {
         window.sessionStorage.setItem(`bussola:player:${code}`, data.playerId);
         setPlayerId(data.playerId);
         setViewerId(data.playerId);
-        setSession(data.session);
+        applySession(data.session);
         setError(null);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Não foi possível entrar.');
@@ -192,7 +220,7 @@ export default function App() {
         setBusy(false);
       }
     },
-    [code],
+    [code, applySession],
   );
 
   // Quem conduz aceitou: a chave da sala vem junto com o crachá de entrada.
@@ -203,7 +231,7 @@ export default function App() {
       window.sessionStorage.setItem(`bussola:player:${code}`, id);
       setPlayerId(id);
       setViewerId(id);
-      setSession(next);
+      applySession(next);
       setNoKey(false);
       setError(null);
     },
@@ -217,6 +245,7 @@ export default function App() {
       window.sessionStorage.removeItem(`bussola:player:${code}`);
       window.sessionStorage.removeItem(`bussola:key:${code}`);
       window.sessionStorage.removeItem(`bussola:host:${code}`);
+      sessionVersionRef.current = undefined;
       setSession(null);
       setPlayerId(null);
       setViewerId(null);
@@ -240,6 +269,7 @@ export default function App() {
     url.hash = '';
     window.history.replaceState({}, '', url);
     setCode(null);
+    sessionVersionRef.current = undefined;
     setSession(null);
     setError(null);
     setNoKey(false);
@@ -261,7 +291,12 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <ExpeditionHeader session={session} code={code} me={me} onAct={act} aiProviders={aiProviders} onDeleteRoom={deleteRoom} />
+      <ExpeditionHeader session={session} code={code} me={me} onAct={act} pending={pending} aiProviders={aiProviders} onDeleteRoom={deleteRoom} />
+      {pending && (
+        <div className="banner banner-pending" role="status" aria-live="polite">
+          <span>⏳ Enviando… sua alteração aparece aqui quando o servidor confirmar.</span>
+        </div>
+      )}
       {toast && (
         <div className="toast" role="status">
           <span>{toast}</span>
@@ -306,6 +341,7 @@ export default function App() {
               session={session}
               me={null}
               busy={busy}
+              pending={pending}
               onJoin={join}
               onAct={act}
               onExit={leaveRoom}
@@ -317,19 +353,20 @@ export default function App() {
                   session={session}
                   me={me}
                   busy={busy}
+                  pending={pending}
                   onJoin={join}
                   onAct={act}
                   onExit={leaveRoom}
                 />
               )}
               {session.stage === 'council' && (
-                <DynamicBoardsView session={session} me={me} onAct={act} />
+                <DynamicBoardsView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} />
               )}
               {session.stage === 'stories' && (
-                <StoriesView session={session} me={me} onAct={act} onRefresh={refresh} />
+                <StoriesView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} onRefresh={refresh} />
               )}
-              {session.stage === 'rums' && <RumsView session={session} me={me} onAct={act} />}
-              {session.stage === 'pact' && <PactView session={session} me={me} onAct={act} />}
+              {session.stage === 'rums' && <RumsView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} />}
+              {session.stage === 'pact' && <PactView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} />}
               {session.stage === 'declaration' && <DeclarationView session={session} />}
             </>
           )}

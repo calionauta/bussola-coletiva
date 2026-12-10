@@ -6,12 +6,14 @@ import type { CouncilSession, Player, SessionAction } from '../types';
 interface Props {
   session: CouncilSession;
   me: Player;
-  onAct: (action: SessionAction) => void;
+  onAct: (action: SessionAction) => Promise<boolean>;
+  pending: boolean;
+  pendingType: string | null;
   onRefresh: () => void;
 }
 
 /** Deep Canvassing na cabine hermética + Ecoautoria com testemunhas externas. */
-export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
+export default function StoriesView({ session, me, onAct, pending, pendingType, onRefresh }: Props) {
   const [draft, setDraft] = useState('');
   const [mirrorBusy, setMirrorBusy] = useState(false);
   const [mirrorPreview, setMirrorPreview] = useState<string | null>(null);
@@ -24,9 +26,10 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
   const others = session.stories.filter((story) => story.authorId !== me.id);
   const revealedCount = session.stories.filter((story) => story.revealed).length;
 
-  function submitStory() {
-    if (!draft.trim()) return;
-    onAct({
+  async function submitStory() {
+    if (!draft.trim() || pending) return;
+    // O relato só sai da cabine depois que o servidor confirma.
+    const ok = await onAct({
       type: 'addStory',
       story: {
         id: crypto.randomUUID(),
@@ -37,7 +40,7 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
         revealed: false,
       },
     });
-    setDraft('');
+    if (ok) setDraft('');
   }
 
   async function polish() {
@@ -56,10 +59,11 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
     }
   }
 
-  function submitSeal(storyId: string) {
+  async function submitSeal(storyId: string) {
     const content = (sealText[storyId] || '').trim();
-    if (!content) return;
-    onAct({
+    if (!content || pending) return;
+    // O selo só sai do campo depois que o servidor confirma.
+    const ok = await onAct({
       type: 'addSeal',
       seal: {
         id: crypto.randomUUID(),
@@ -70,7 +74,7 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
         content,
       },
     });
-    setSealText({ ...sealText, [storyId]: '' });
+    if (ok) setSealText((current) => ({ ...current, [storyId]: '' }));
   }
 
   return (
@@ -106,8 +110,8 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
               onChange={(event) => setDraft(event.target.value)}
             />
           </label>
-          <button type="button" className="btn btn-primary" disabled={!draft.trim()} onClick={submitStory}>
-            Depositar na cabine hermética
+          <button type="button" className="btn btn-primary" disabled={pending || !draft.trim()} onClick={() => void submitStory()}>
+            {pending && pendingType === 'addStory' ? '⏳ Enviando…' : 'Depositar na cabine hermética'}
           </button>
         </section>
       )}
@@ -125,7 +129,7 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
           {!myStory.revealed && (
             <>
               <div className="row-actions">
-                <button type="button" className="btn" disabled={mirrorBusy} onClick={polish}>
+                <button type="button" className="btn" disabled={pending || mirrorBusy} onClick={polish}>
                   {mirrorBusy
                     ? 'Lapidando…'
                     : session.aiInUse && session.aiInUse !== 'local'
@@ -135,9 +139,10 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => onAct({ type: 'revealStory', storyId: myStory.id, playerId: me.id })}
+                  disabled={pending}
+                  onClick={() => void onAct({ type: 'revealStory', storyId: myStory.id, playerId: me.id })}
                 >
-                  Revelar à mesa
+                  {pending && pendingType === 'revealStory' ? '⏳ Enviando…' : 'Revelar à mesa'}
                 </button>
               </div>
               {mirrorNote && <p className="muted tiny">{mirrorNote}</p>}
@@ -229,17 +234,17 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
                               onKeyDown={(event) => {
                                 if (event.key === 'Enter') {
                                   event.preventDefault();
-                                  submitSeal(story.id);
+                                  void submitSeal(story.id);
                                 }
                               }}
                             />
                             <button
                               type="button"
                               className="btn btn-small"
-                              disabled={!(sealText[story.id] || '').trim()}
-                              onClick={() => submitSeal(story.id)}
+                              disabled={pending || !(sealText[story.id] || '').trim()}
+                              onClick={() => void submitSeal(story.id)}
                             >
-                              Depositar selo
+                              {pending && pendingType === 'addSeal' ? '⏳ Enviando…' : 'Depositar selo'}
                             </button>
                           </div>
                         </div>
@@ -260,9 +265,10 @@ export default function StoriesView({ session, me, onAct, onRefresh }: Props) {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => onAct({ type: 'setStage', stage: 'rums', playerId: me.id })}
+          disabled={pending}
+          onClick={() => void onAct({ type: 'setStage', stage: 'rums', playerId: me.id })}
         >
-          Seguir para os Rumos →
+          {pending && pendingType === 'setStage' ? '⏳ Enviando…' : 'Seguir para os Rumos →'}
         </button>
       </div>
     </div>

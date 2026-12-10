@@ -8,7 +8,9 @@ interface Props {
   session: CouncilSession | null;
   code: string;
   me: Player | null;
-  onAct: (action: SessionAction) => void;
+  onAct: (action: SessionAction) => Promise<boolean>;
+  /** Envio em andamento: trava as ações do topo para não duplicar o clique. */
+  pending: boolean;
   /** Provedores disponíveis: nome e modelo, sem chave. */
   aiProviders: Array<{ name: string; model: string; id: string }>;
   /** Apaga a sala no servidor. Só quem conduz vê o botão. */
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** HUD persistente com a faixa retrátil de atores não-humanos (Alteração 1). */
-export default function ExpeditionHeader({ session, code, me, onAct, aiProviders, onDeleteRoom }: Props) {
+export default function ExpeditionHeader({ session, code, me, onAct, pending, aiProviders, onDeleteRoom }: Props) {
   const [open, setOpen] = useState(false);
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -98,7 +100,8 @@ export default function ExpeditionHeader({ session, code, me, onAct, aiProviders
               type="button"
               className="btn btn-ghost btn-small"
               title="Assumir a condução desta sala"
-              onClick={() => onAct({ type: 'claimHost', playerId: me ? me.id : '' })}
+              disabled={pending}
+              onClick={() => void onAct({ type: 'claimHost', playerId: me ? me.id : '' })}
             >
               assumir a condução
             </button>
@@ -109,6 +112,7 @@ export default function ExpeditionHeader({ session, code, me, onAct, aiProviders
                 type="button"
                 className="btn btn-ghost btn-small"
                 title="Passar a condução para outra pessoa da mesa"
+                disabled={pending}
                 onClick={() => setHandoffOpen((v) => !v)}
               >
                 passar comando
@@ -121,9 +125,9 @@ export default function ExpeditionHeader({ session, code, me, onAct, aiProviders
                       <button
                         type="button"
                         className="handoff-option"
-                        onClick={() => {
-                          setHandoffOpen(false);
-                          onAct({ type: 'setHost', playerId: me ? me.id : '', hostId: player.id });
+                        disabled={pending}
+                        onClick={async () => {
+                          if (await onAct({ type: 'setHost', playerId: me ? me.id : '', hostId: player.id })) setHandoffOpen(false);
                         }}
                       >
                         <span>{player.avatar}</span> {player.name}
@@ -139,8 +143,9 @@ export default function ExpeditionHeader({ session, code, me, onAct, aiProviders
               type="button"
               className="btn btn-ghost btn-small"
               title={`Voltar para ${previous.label}`}
+              disabled={pending}
               onClick={() =>
-                onAct({ type: 'setStage', stage: previous.key, playerId: me ? me.id : '' })
+                void onAct({ type: 'setStage', stage: previous.key, playerId: me ? me.id : '' })
               }
             >
               ◀ voltar
@@ -168,9 +173,9 @@ export default function ExpeditionHeader({ session, code, me, onAct, aiProviders
                         <button
                           type="button"
                           className="btn btn-small"
-                          onClick={() => {
-                            setRequestsOpen(false);
-                            onAct({ type: 'approveRequest', playerId: me ? me.id : '', requestId: request.id });
+                          disabled={pending}
+                          onClick={async () => {
+                            if (await onAct({ type: 'approveRequest', playerId: me ? me.id : '', requestId: request.id })) setRequestsOpen(false);
                           }}
                         >
                           aceitar
@@ -178,8 +183,9 @@ export default function ExpeditionHeader({ session, code, me, onAct, aiProviders
                         <button
                           type="button"
                           className="btn btn-ghost btn-small"
+                          disabled={pending}
                           onClick={() =>
-                            onAct({ type: 'denyRequest', playerId: me ? me.id : '', requestId: request.id })
+                            void onAct({ type: 'denyRequest', playerId: me ? me.id : '', requestId: request.id })
                           }
                         >
                           recusar
@@ -205,8 +211,9 @@ export default function ExpeditionHeader({ session, code, me, onAct, aiProviders
               <label className="ai-picker" title="Modelo que escreve a ata desta sala">
                 <select
                   value={aiInUse}
+                  disabled={pending}
                   onChange={(event) =>
-                    onAct({ type: 'setAI', playerId: me ? me.id : '', ai: event.target.value })
+                    void onAct({ type: 'setAI', playerId: me ? me.id : '', ai: event.target.value })
                   }
                 >
                   <option value="local">local (sem custo)</option>
@@ -254,6 +261,7 @@ export default function ExpeditionHeader({ session, code, me, onAct, aiProviders
                 type="button"
                 className="btn btn-ghost btn-small"
                 title="Apagar esta sala para todo mundo"
+                disabled={pending}
                 onClick={() => setDeleteOpen((v) => !v)}
               >
                 apagar sala

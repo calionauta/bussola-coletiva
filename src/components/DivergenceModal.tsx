@@ -5,13 +5,15 @@ interface Props {
   session: CouncilSession;
   me: Player;
   onClose: () => void;
-  onSubmit: (divergence: ActiveDivergence) => void;
+  /** Devolve true só quando o servidor confirma; o modal só fecha no sucesso. */
+  onSubmit: (divergence: ActiveDivergence) => Promise<boolean>;
+  pending?: boolean;
 }
 
 const DEFAULT_CONTINGENCY = 'A decisão pausa imediatamente para reavaliação do conselho.';
 
 /** Alteração 2: registro estruturado de objeção real + canário na mina + guardião. */
-export default function DivergenceModal({ session, me, onClose, onSubmit }: Props) {
+export default function DivergenceModal({ session, me, onClose, onSubmit, pending = false }: Props) {
   const councilors = session.players.filter((p) => p.role === 'councilor');
   const [objection, setObjection] = useState('');
   const [actorId, setActorId] = useState<string>('');
@@ -25,9 +27,10 @@ export default function DivergenceModal({ session, me, onClose, onSubmit }: Prop
   const guardian = session.players.find((p) => p.id === guardianId) ?? me;
   const valid = objection.trim().length > 3 && tensionLabel.length > 1 && canary.trim().length > 3;
 
-  function submit() {
-    if (!valid) return;
-    onSubmit({
+  async function submit() {
+    if (!valid || pending) return;
+    // O modal só fecha (e perde o texto) depois que o servidor confirma.
+    const ok = await onSubmit({
       id: crypto.randomUUID(),
       objection: objection.trim(),
       tensionActorId: actor ? actor.id : null,
@@ -39,7 +42,7 @@ export default function DivergenceModal({ session, me, onClose, onSubmit }: Prop
       createdBy: me.id,
       createdByName: me.name,
     });
-    onClose();
+    if (ok) onClose();
   }
 
   return (
@@ -47,7 +50,7 @@ export default function DivergenceModal({ session, me, onClose, onSubmit }: Prop
       <div className="modal modal-wide divergence-modal">
         <header className="modal-head">
           <h2>⚡ Registrar Divergência Ativa (Objeção Real)</h2>
-          <button type="button" className="btn-link" onClick={onClose}>
+          <button type="button" className="btn-link" disabled={pending} onClick={onClose}>
             fechar
           </button>
         </header>
@@ -122,11 +125,11 @@ export default function DivergenceModal({ session, me, onClose, onSubmit }: Prop
         </div>
 
         <div className="modal-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
+          <button type="button" className="btn btn-ghost" disabled={pending} onClick={onClose}>
             Cancelar
           </button>
-          <button type="button" className="btn btn-warn" disabled={!valid} onClick={submit}>
-            Registrar divergência
+          <button type="button" className="btn btn-warn" disabled={pending || !valid} onClick={() => void submit()}>
+            {pending ? '⏳ Enviando…' : 'Registrar divergência'}
           </button>
         </div>
         {!valid && (

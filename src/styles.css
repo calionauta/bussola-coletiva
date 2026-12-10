@@ -391,6 +391,7 @@ textarea { resize: vertical; }
 .banner { padding: 10px 14px; border-radius: 8px; font-size: 13px; display: flex; gap: 12px; justify-content: space-between; }
 .banner-error { background: rgba(242, 119, 122, 0.12); border: 1px solid rgba(242, 119, 122, 0.5); color: #ffc9ca; margin: 12px 0; }
 .banner-warn { background: rgba(245, 182, 66, 0.12); border: 1px solid rgba(245, 182, 66, 0.5); color: #ffdfa3; margin: 12px 0; }
+.banner-pending { background: rgba(127, 215, 207, 0.12); border: 1px solid rgba(127, 215, 207, 0.5); color: #bfeef0; margin: 12px 0; }
 
 /* ---------- Passar o comando ---------- */
 .pill-host { border-color: rgba(90, 208, 168, 0.55); color: var(--accent); }

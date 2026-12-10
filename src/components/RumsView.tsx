@@ -5,29 +5,35 @@ import type { CouncilSession, Player, SessionAction } from '../types';
 interface Props {
   session: CouncilSession;
   me: Player;
-  onAct: (action: SessionAction) => void;
+  onAct: (action: SessionAction) => Promise<boolean>;
+  pending: boolean;
+  pendingType: string | null;
 }
 
 /** Mapeamento de Rumos: brechas de menor atrito e o que já funcionou antes. */
-export default function RumsView({ session, me, onAct }: Props) {
+export default function RumsView({ session, me, onAct, pending, pendingType }: Props) {
   const [text, setText] = useState('');
   const [workedBefore, setWorkedBefore] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
 
-  function add() {
-    if (!text.trim()) return;
-    onAct({
+  async function add() {
+    if (!text.trim() || pending) return;
+    const matchedBefore = workedBefore;
+    // O rumo só sai do campo depois que o servidor confirma.
+    const ok = await onAct({
       type: 'addRum',
       rum: {
         id: crypto.randomUUID(),
         text: text.trim(),
-        workedBefore,
+        workedBefore: matchedBefore,
         authorId: me.id,
         authorName: me.name,
       },
     });
-    setText('');
-    setWorkedBefore(false);
+    if (ok) {
+      setText('');
+      setWorkedBefore(false);
+    }
   }
 
   return (
@@ -61,8 +67,8 @@ export default function RumsView({ session, me, onAct }: Props) {
             Isso já funcionou antes com este grupo
           </label>
           <div className="row-actions" style={{ marginTop: 10 }}>
-            <button type="button" className="btn btn-primary" disabled={!text.trim()} onClick={add}>
-              + Mapear rumo
+            <button type="button" className="btn btn-primary" disabled={pending || !text.trim()} onClick={() => void add()}>
+              {pending && pendingType === 'addRum' ? '⏳ Enviando…' : '+ Mapear rumo'}
             </button>
           </div>
       </section>
@@ -90,6 +96,7 @@ export default function RumsView({ session, me, onAct }: Props) {
                   <button
                     type="button"
                     className="chip-remove"
+                    disabled={pending}
                     aria-label="Apagar este rumo"
                     onClick={() => setRemoveTarget(rum.id)}
                   >
@@ -104,12 +111,12 @@ export default function RumsView({ session, me, onAct }: Props) {
 
       {removeTarget && (
         <ConfirmDeleteModal
+          pending={pending}
           title="Apagar este rumo?"
           message="Este rumo sai do mapa para todo mundo. Não tem volta."
           onCancel={() => setRemoveTarget(null)}
-          onConfirm={() => {
-            onAct({ type: 'removeRum', rumId: removeTarget, playerId: me.id });
-            setRemoveTarget(null);
+          onConfirm={async () => {
+            if (await onAct({ type: 'removeRum', rumId: removeTarget, playerId: me.id })) setRemoveTarget(null);
           }}
         />
       )}
@@ -122,9 +129,10 @@ export default function RumsView({ session, me, onAct }: Props) {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => onAct({ type: 'setStage', stage: 'pact', playerId: me.id })}
+          disabled={pending}
+          onClick={() => void onAct({ type: 'setStage', stage: 'pact', playerId: me.id })}
         >
-          Seguir para o Pacto →
+          {pending && pendingType === 'setStage' ? '⏳ Enviando…' : 'Seguir para o Pacto →'}
         </button>
       </div>
     </div>

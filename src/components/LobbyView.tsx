@@ -10,12 +10,13 @@ interface Props {
   session: CouncilSession;
   me: Player | null;
   busy: boolean;
+  pending: boolean;
   onJoin: (name: string, avatar: string, role: PlayerRole) => void;
-  onAct: (action: SessionAction) => void;
+  onAct: (action: SessionAction) => Promise<boolean>;
   onExit: () => void;
 }
 
-export default function LobbyView({ session, me, busy, onJoin, onAct, onExit }: Props) {
+export default function LobbyView({ session, me, busy, pending, onJoin, onAct, onExit }: Props) {
   const [name, setName] = useState(me?.name ?? '');
   const [avatar, setAvatar] = useState(me?.avatar ?? AVATARS[0]);
   const [role, setRole] = useState<PlayerRole>(me?.role ?? 'councilor');
@@ -108,7 +109,7 @@ export default function LobbyView({ session, me, busy, onJoin, onAct, onExit }: 
         <div className="panel-head">
           <h2>Tema do Conselho</h2>
           {!session.isSealed && me.id === session.hostId && (
-            <button type="button" className="btn btn-ghost btn-small" onClick={() => setSetupOpen(true)}>
+            <button type="button" className="btn btn-ghost btn-small" disabled={pending} onClick={() => setSetupOpen(true)}>
               configurar
             </button>
           )}
@@ -121,7 +122,7 @@ export default function LobbyView({ session, me, busy, onJoin, onAct, onExit }: 
         )}
       </section>
 
-      <MaterialActorsSection session={session} me={me} onAct={onAct} />
+      <MaterialActorsSection session={session} me={me} onAct={onAct} pending={pending} />
 
       <section className="panel">
         <header className="panel-head">
@@ -176,13 +177,13 @@ export default function LobbyView({ session, me, busy, onJoin, onAct, onExit }: 
                 <button
                   type="button"
                   className="btn btn-warn"
-                  disabled={session.extensionUsed}
+                  disabled={pending || session.extensionUsed}
                   onClick={() => onAct({ type: 'requestExtension', playerId: me.id })}
                 >
                   Ainda não! (+45s)
                 </button>
                 {me.id === session.hostId ? (
-                  <button type="button" className="btn btn-ghost" onClick={() => setSealOpen(true)}>
+                  <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => setSealOpen(true)}>
                     Selar agora
                   </button>
                 ) : (
@@ -200,14 +201,15 @@ export default function LobbyView({ session, me, busy, onJoin, onAct, onExit }: 
                 <button
                   type="button"
                   className={`btn ${me.ready ? 'btn-ghost' : 'btn-primary'}`}
+                  disabled={pending}
                   onClick={() =>
-                    onAct({ type: 'updateSelf', playerId: me.id, patch: { ready: !me.ready } })
+                    void onAct({ type: 'updateSelf', playerId: me.id, patch: { ready: !me.ready } })
                   }
                 >
-                  {me.ready ? 'Não estou pronto' : 'Estou pronto'}
+                  {pending ? '⏳ Enviando…' : me.ready ? 'Não estou pronto' : 'Estou pronto'}
                 </button>
                 {me.id === session.hostId ? (
-                  <button type="button" className="btn btn-ghost" onClick={() => setSealOpen(true)}>
+                  <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => setSealOpen(true)}>
                     Selar as portas agora
                   </button>
                 ) : (
@@ -227,21 +229,22 @@ export default function LobbyView({ session, me, busy, onJoin, onAct, onExit }: 
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => onAct({ type: 'setStage', stage: 'council', playerId: me.id })}
+            disabled={pending}
+            onClick={() => void onAct({ type: 'setStage', stage: 'council', playerId: me.id })}
           >
-            Entrar no Conselho →
+            {pending ? '⏳ Enviando…' : 'Entrar no Conselho →'}
           </button>
         </section>
       )}
 
       {sealOpen && (
         <ConfirmSealModal
+          pending={pending}
           readyCount={readyCount}
           councilorCount={councilors.length}
           onCancel={() => setSealOpen(false)}
-          onConfirm={() => {
-            setSealOpen(false);
-            onAct({ type: 'seal' });
+          onConfirm={async () => {
+            if (await onAct({ type: 'seal' })) setSealOpen(false);
           }}
         />
       )}
@@ -250,8 +253,9 @@ export default function LobbyView({ session, me, busy, onJoin, onAct, onExit }: 
         <SetupModal
           theme={session.theme}
           disabled={session.isSealed}
+          pending={pending}
           onClose={() => setSetupOpen(false)}
-          onSave={(theme) => onAct({ type: 'setTheme', theme })}
+          onSave={async (theme) => onAct({ type: 'setTheme', theme })}
         />
       )}
     </div>

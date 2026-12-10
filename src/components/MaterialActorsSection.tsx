@@ -5,18 +5,20 @@ import type { CouncilSession, Player, SessionAction } from '../types';
 interface Props {
   session: CouncilSession;
   me: Player;
-  onAct: (action: SessionAction) => void;
+  onAct: (action: SessionAction) => Promise<boolean>;
+  pending: boolean;
 }
 
 /** Alteração 1: inventário de atores não-humanos / restrições materiais. */
-export default function MaterialActorsSection({ session, me, onAct }: Props) {
+export default function MaterialActorsSection({ session, me, onAct, pending }: Props) {
   const [draft, setDraft] = useState('');
   const [removeTarget, setRemoveTarget] = useState<{ id: string; label: string } | null>(null);
 
-  function add() {
+  async function add() {
     const label = draft.trim();
-    if (!label) return;
-    onAct({
+    if (!label || pending) return;
+    // O texto só sai do campo depois que o servidor confirma.
+    const ok = await onAct({
       type: 'addActor',
       actor: {
         id: crypto.randomUUID(),
@@ -24,7 +26,7 @@ export default function MaterialActorsSection({ session, me, onAct }: Props) {
         createdBy: me.id,
       },
     });
-    setDraft('');
+    if (ok) setDraft('');
   }
 
   return (
@@ -47,12 +49,12 @@ export default function MaterialActorsSection({ session, me, onAct }: Props) {
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               event.preventDefault();
-              add();
+              void add();
             }
           }}
         />
-        <button type="button" className="btn" onClick={add} disabled={!draft.trim()}>
-          + Adicionar Força Material
+        <button type="button" className="btn" onClick={() => void add()} disabled={pending || !draft.trim()}>
+          {pending ? '⏳ Enviando…' : '+ Adicionar Força Material'}
         </button>
       </div>
       {session.materialActors.length === 0 ? (
@@ -71,6 +73,7 @@ export default function MaterialActorsSection({ session, me, onAct }: Props) {
                   className="chip-remove"
                   title="Remover"
                   aria-label={`Remover ${actor.label}`}
+                  disabled={pending}
                   onClick={() => setRemoveTarget({ id: actor.id, label: actor.label })}
                 >
                   ✕
@@ -83,12 +86,12 @@ export default function MaterialActorsSection({ session, me, onAct }: Props) {
       <p className="muted tiny">Você pode remover apenas as forças que você registrou.</p>
       {removeTarget && (
         <ConfirmDeleteModal
+          pending={pending}
           title="Apagar esta força?"
           message={`“${removeTarget.label}” sai da lista da mesa para todo mundo. Não tem volta.`}
           onCancel={() => setRemoveTarget(null)}
-          onConfirm={() => {
-            onAct({ type: 'removeActor', actorId: removeTarget.id, playerId: me.id });
-            setRemoveTarget(null);
+          onConfirm={async () => {
+            if (await onAct({ type: 'removeActor', actorId: removeTarget.id, playerId: me.id })) setRemoveTarget(null);
           }}
         />
       )}

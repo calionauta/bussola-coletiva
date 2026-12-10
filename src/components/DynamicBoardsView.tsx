@@ -8,19 +8,23 @@ import DivergenceModal from './DivergenceModal';
 interface Props {
   session: CouncilSession;
   me: Player;
-  onAct: (action: SessionAction) => void;
+  onAct: (action: SessionAction) => Promise<boolean>;
+  /** Envio em andamento: trava botões e mostra "enviando" no botão clicado. */
+  pending: boolean;
+  pendingType: string | null;
 }
 
-export default function DynamicBoardsView({ session, me, onAct }: Props) {
+export default function DynamicBoardsView({ session, me, onAct, pending, pendingType }: Props) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [modalOpen, setModalOpen] = useState(false);
   const [removeCard, setRemoveCard] = useState<{ id: string; text: string } | null>(null);
   const [removeDivergence, setRemoveDivergence] = useState<{ id: string; text: string } | null>(null);
 
-  function addCard(frame: string) {
+  async function addCard(frame: string) {
     const text = (drafts[frame] || '').trim();
-    if (!text) return;
-    onAct({
+    if (!text || pending) return;
+    // O texto só sai do campo depois que o servidor confirma.
+    const ok = await onAct({
       type: 'addCard',
       card: {
         id: crypto.randomUUID(),
@@ -30,7 +34,7 @@ export default function DynamicBoardsView({ session, me, onAct }: Props) {
         authorName: me.name,
       },
     });
-    setDrafts({ ...drafts, [frame]: '' });
+    if (ok) setDrafts((current) => ({ ...current, [frame]: '' }));
   }
 
   return (
@@ -44,7 +48,7 @@ export default function DynamicBoardsView({ session, me, onAct }: Props) {
             criativos.
           </p>
         </div>
-        <button type="button" className="btn btn-warn btn-solene" onClick={() => setModalOpen(true)}>
+        <button type="button" className="btn btn-warn btn-solene" disabled={pending} onClick={() => setModalOpen(true)}>
           ⚡ Registrar Divergência Ativa (Objeção Real)
         </button>
       </section>
@@ -74,6 +78,7 @@ export default function DynamicBoardsView({ session, me, onAct }: Props) {
                           className="chip-remove"
                           title="Remover"
                           aria-label="Apagar esta carta"
+                          disabled={pending}
                           onClick={() => setRemoveCard({ id: card.id, text: card.text })}
                         >
                           ✕
@@ -94,17 +99,17 @@ export default function DynamicBoardsView({ session, me, onAct }: Props) {
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') {
                         event.preventDefault();
-                        addCard(frame.key);
+                        void addCard(frame.key);
                       }
                     }}
                   />
                   <button
                     type="button"
                     className="btn btn-small"
-                    disabled={!(drafts[frame.key] || '').trim()}
-                    onClick={() => addCard(frame.key)}
+                    disabled={pending || !(drafts[frame.key] || '').trim()}
+                    onClick={() => void addCard(frame.key)}
                   >
-                    +
+                    {pending && pendingType === 'addCard' ? '…' : '+'}
                   </button>
               </div>
             </section>
@@ -130,8 +135,9 @@ export default function DynamicBoardsView({ session, me, onAct }: Props) {
                   <button
                     type="button"
                     className="chip-remove"
-                    title="Remover"
-                    aria-label="Apagar esta divergência"
+                                              title="Remover"
+                          aria-label="Apagar esta divergência"
+                          disabled={pending}
                     onClick={() => setRemoveDivergence({ id: d.id, text: d.objection })}
                   >
                     ✕
@@ -150,31 +156,32 @@ export default function DynamicBoardsView({ session, me, onAct }: Props) {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => onAct({ type: 'setStage', stage: 'stories', playerId: me.id })}
+          disabled={pending}
+          onClick={() => void onAct({ type: 'setStage', stage: 'stories', playerId: me.id })}
         >
-          Seguir para as Histórias →
+          {pending && pendingType === 'setStage' ? '⏳ Enviando…' : 'Seguir para as Histórias →'}
         </button>
       </div>
 
       {removeCard && (
         <ConfirmDeleteModal
+          pending={pending}
           title="Apagar esta carta?"
           message={`“${removeCard.text}” sai do quadro para todo mundo. Não tem volta.`}
           onCancel={() => setRemoveCard(null)}
-          onConfirm={() => {
-            onAct({ type: 'removeCard', cardId: removeCard.id, playerId: me.id });
-            setRemoveCard(null);
+          onConfirm={async () => {
+            if (await onAct({ type: 'removeCard', cardId: removeCard.id, playerId: me.id })) setRemoveCard(null);
           }}
         />
       )}
       {removeDivergence && (
         <ConfirmDeleteModal
+          pending={pending}
           title="Apagar esta divergência?"
           message={`“${removeDivergence.text}” sai da mesa para todo mundo. Não tem volta.`}
           onCancel={() => setRemoveDivergence(null)}
-          onConfirm={() => {
-            onAct({ type: 'removeDivergence', divergenceId: removeDivergence.id, playerId: me.id });
-            setRemoveDivergence(null);
+          onConfirm={async () => {
+            if (await onAct({ type: 'removeDivergence', divergenceId: removeDivergence.id, playerId: me.id })) setRemoveDivergence(null);
           }}
         />
       )}
@@ -184,7 +191,12 @@ export default function DynamicBoardsView({ session, me, onAct }: Props) {
           session={session}
           me={me}
           onClose={() => setModalOpen(false)}
-          onSubmit={(divergence) => onAct({ type: 'addDivergence', divergence })}
+          pending={pending}
+          onSubmit={async (divergence) => {
+            const ok = await onAct({ type: 'addDivergence', divergence });
+            if (ok) setModalOpen(false);
+            return ok;
+          }}
         />
       )}
     </div>

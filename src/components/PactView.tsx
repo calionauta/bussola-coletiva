@@ -6,18 +6,21 @@ import DivergenceModal from './DivergenceModal';
 interface Props {
   session: CouncilSession;
   me: Player;
-  onAct: (action: SessionAction) => void;
+  onAct: (action: SessionAction) => Promise<boolean>;
+  pending: boolean;
+  pendingType: string | null;
 }
 
-export default function PactView({ session, me, onAct }: Props) {
+export default function PactView({ session, me, onAct, pending, pendingType }: Props) {
   const [bet, setBet] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [route, setRoute] = useState(session.route);
   const councilors = session.players.filter((p) => p.role === 'councilor');
 
-  function addBet() {
-    if (!bet.trim()) return;
-    onAct({
+  async function addBet() {
+    if (!bet.trim() || pending) return;
+    // O texto só sai do campo depois que o servidor confirma.
+    const ok = await onAct({
       type: 'addBet',
       bet: {
         id: crypto.randomUUID(),
@@ -25,7 +28,7 @@ export default function PactView({ session, me, onAct }: Props) {
         authorName: me.name,
       },
     });
-    setBet('');
+    if (ok) setBet('');
   }
 
   return (
@@ -35,7 +38,7 @@ export default function PactView({ session, me, onAct }: Props) {
           <p className="eyebrow">Pactuação sem consenso cosmético</p>
           <h1>{session.theme || 'Pacto do Conselho'}</h1>
         </div>
-        <button type="button" className="btn btn-warn btn-solene" onClick={() => setModalOpen(true)}>
+        <button type="button" className="btn btn-warn btn-solene" disabled={pending} onClick={() => setModalOpen(true)}>
           ⚡ Registrar Divergência Ativa (Objeção Real)
         </button>
       </section>
@@ -70,12 +73,12 @@ export default function PactView({ session, me, onAct }: Props) {
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault();
-                    addBet();
+                    void addBet();
                   }
                 }}
               />
-              <button type="button" className="btn btn-small" disabled={!bet.trim()} onClick={addBet}>
-                +
+              <button type="button" className="btn btn-small" disabled={pending || !bet.trim()} onClick={() => void addBet()}>
+                {pending && pendingType === 'addBet' ? '…' : '+'}
               </button>
             </div>
 
@@ -124,8 +127,8 @@ export default function PactView({ session, me, onAct }: Props) {
                 </label>
               ))}
             </div>
-            <button type="button" className="btn btn-small" onClick={() => onAct({ type: 'setRoute', route })}>
-              Salvar rota
+            <button type="button" className="btn btn-small" disabled={pending} onClick={() => void onAct({ type: 'setRoute', route })}>
+              {pending && pendingType === 'setRoute' ? '⏳ Enviando…' : 'Salvar rota'}
             </button>
           </div>
         </section>
@@ -150,9 +153,10 @@ export default function PactView({ session, me, onAct }: Props) {
                       <span>Guardião do Alerta</span>
                       <select
                         value={d.guardianId ?? ''}
+                        disabled={pending}
                         onChange={(event) => {
                           const player = session.players.find((p) => p.id === event.target.value);
-                          onAct({
+                          void onAct({
                             type: 'setDivergenceGuardian',
                             divergenceId: d.id,
                             guardianId: player ? player.id : null,
@@ -172,14 +176,17 @@ export default function PactView({ session, me, onAct }: Props) {
                       <span>Ação de Contingência / Mandato de Pausa</span>
                       <input
                         defaultValue={d.contingency}
+                        disabled={pending}
                         placeholder="Ex.: a decisão pausa até o conselho reavaliar"
-                        onBlur={(event) =>
-                          onAct({
-                            type: 'setDivergenceContingency',
-                            divergenceId: d.id,
-                            contingency: event.target.value,
-                          })
-                        }
+                        onBlur={(event) => {
+                          if (event.target.value !== d.contingency) {
+                            void onAct({
+                              type: 'setDivergenceContingency',
+                              divergenceId: d.id,
+                              contingency: event.target.value,
+                            });
+                          }
+                        }}
                       />
                     </label>
                   </div>
@@ -197,9 +204,10 @@ export default function PactView({ session, me, onAct }: Props) {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => onAct({ type: 'setStage', stage: 'declaration', playerId: me.id })}
+          disabled={pending}
+          onClick={() => void onAct({ type: 'setStage', stage: 'declaration', playerId: me.id })}
         >
-          Fechar o Conselho e gerar declaração →
+          {pending && pendingType === 'setStage' ? '⏳ Enviando…' : 'Fechar o Conselho e gerar declaração →'}
         </button>
       </div>
 
@@ -208,7 +216,12 @@ export default function PactView({ session, me, onAct }: Props) {
           session={session}
           me={me}
           onClose={() => setModalOpen(false)}
-          onSubmit={(divergence) => onAct({ type: 'addDivergence', divergence })}
+          pending={pending}
+          onSubmit={async (divergence) => {
+            const ok = await onAct({ type: 'addDivergence', divergence });
+            if (ok) setModalOpen(false);
+            return ok;
+          }}
         />
       )}
     </div>
