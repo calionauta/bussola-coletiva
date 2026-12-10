@@ -8,3 +8,10 @@ data
 site-build/
 .freebuff-site-id.txt
 .wrangler/
+
+# segredos: nunca commitar (defesa em profundidade)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
