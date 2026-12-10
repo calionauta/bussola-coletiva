@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, forgetRoomCredentials, getRoomKey, loadRoomCredentials, saveRoomKey, setViewerId } from './api';
 import { connectRealtime } from '../freebuff-realtime/browser.js';
+import { clearRoomDrafts } from './drafts';
 import type { CouncilSession, Player, PlayerRole, SessionAction } from './types';
 import ExpeditionHeader from './components/ExpeditionHeader';
 import LobbyView from './components/LobbyView';
@@ -21,6 +22,8 @@ function readRoomFromUrl(): string | null {
   const fromUrl = new URLSearchParams(window.location.search).get('sala');
   return fromUrl ? fromUrl.toUpperCase() : null;
 }
+
+export const EXAMPLE_THEME = 'Exemplo — pode apagar quando terminar';
 
 export default function App() {
   const [code, setCode] = useState<string | null>(readRoomFromUrl);
@@ -242,6 +245,7 @@ export default function App() {
     if (!code) return;
     try {
       await api.deleteRoom(code);
+      clearRoomDrafts(code);
       window.sessionStorage.removeItem(`bussola:player:${code}`);
       window.sessionStorage.removeItem(`bussola:key:${code}`);
       window.sessionStorage.removeItem(`bussola:host:${code}`);
@@ -263,6 +267,7 @@ export default function App() {
   }, [code]);
 
   const leaveRoom = useCallback(() => {
+    if (code) clearRoomDrafts(code);
     forgetRoomCredentials();
     const url = new URL(window.location.href);
     url.searchParams.delete('sala');
@@ -292,6 +297,9 @@ export default function App() {
   return (
     <div className="app-shell">
       <ExpeditionHeader session={session} code={code} me={me} onAct={act} pending={pending} aiProviders={aiProviders} onDeleteRoom={deleteRoom} />
+      {session?.theme === EXAMPLE_THEME && (
+        <div className="banner banner-warn" role="status">Sala de exemplo descartável. Apague-a quando terminar de testar.</div>
+      )}
       {pending && (
         <div className="banner banner-pending" role="status" aria-live="polite">
           <span>⏳ Enviando… sua alteração aparece aqui quando o servidor confirmar.</span>
@@ -363,11 +371,11 @@ export default function App() {
                 <DynamicBoardsView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} />
               )}
               {session.stage === 'stories' && (
-                <StoriesView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} onRefresh={refresh} />
+                <StoriesView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} onRefresh={refresh} aiProvidersCount={aiProviders.length} />
               )}
               {session.stage === 'rums' && <RumsView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} />}
               {session.stage === 'pact' && <PactView session={session} me={me} onAct={act} pending={pending} pendingType={pendingType} />}
-              {session.stage === 'declaration' && <DeclarationView session={session} />}
+              {session.stage === 'declaration' && <DeclarationView session={session} me={me} aiProvidersCount={aiProviders.length} />}
             </>
           )}
         </main>
@@ -418,6 +426,35 @@ function HomeScreen({ onEnter }: { onEnter: (code: string, key?: string) => void
     }
   }
 
+  async function createSampleRoom() {
+    setError(null);
+    try {
+      const created = await api.createRoom(EXAMPLE_THEME);
+      const code = created.session.code;
+      const joined = await api.join(code, { name: 'Exemplo', avatar: '🧭', role: 'councilor' });
+      const playerId = joined.playerId;
+      const frames = ['concerns', 'data', 'issues', 'solutions'] as const;
+      const samples: Record<string, string> = {
+        concerns: 'Exemplo: medo de decidir sem todas as pessoas',
+        data: 'Exemplo: temos 2 horas por semana',
+        issues: 'Exemplo: como decidir juntos?',
+        solutions: 'Exemplo: testar por 2 semanas e revisar',
+      };
+      for (const frame of frames) {
+        await api.act(code, {
+          type: 'addCard',
+          card: { id: crypto.randomUUID(), frame, text: samples[frame], authorId: playerId, authorName: 'Exemplo' },
+        });
+      }
+      await api.act(code, { type: 'seal' });
+      window.sessionStorage.setItem(`bussola:player:${code}`, playerId);
+      setViewerId(playerId);
+      onEnter(code);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao criar a sala de exemplo.');
+    }
+  }
+
   return (
     <div className="home">
       <div className="home-hero">
@@ -443,6 +480,10 @@ function HomeScreen({ onEnter }: { onEnter: (code: string, key?: string) => void
           <button type="button" className="btn btn-primary" onClick={createRoom}>
             Abrir a sala
           </button>
+          <button type="button" className="btn" onClick={createSampleRoom}>
+            Criar sala de exemplo
+          </button>
+          <p className="muted tiny">A sala de exemplo já vem pronta para testar. Apague-a quando terminar.</p>
         </section>
         <section className="panel">
           <h2>Entrar numa sala</h2>

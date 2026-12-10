@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useDraft } from '../hooks';
 import type { CouncilSession, Player, SessionAction } from '../types';
 import DivergenceCard from './DivergenceCard';
 import DivergenceModal from './DivergenceModal';
@@ -12,9 +13,36 @@ interface Props {
 }
 
 export default function PactView({ session, me, onAct, pending, pendingType }: Props) {
-  const [bet, setBet] = useState('');
+  const betDraft = useDraft(session.code, 'bet');
+  const bet = betDraft.value;
+  const setBet = betDraft.setValue;
   const [modalOpen, setModalOpen] = useState(false);
-  const [route, setRoute] = useState(session.route);
+  const routeAction = useDraft(session.code, 'route:action');
+  const routeContext = useDraft(session.code, 'route:context');
+  const routeTrigger = useDraft(session.code, 'route:trigger');
+  const [supplies, setSupplies] = useState({
+    subsistence: session.route.subsistence,
+    fuel: session.route.fuel,
+    equipment: session.route.equipment,
+  });
+  useEffect(() => {
+    setSupplies({
+      subsistence: session.route.subsistence,
+      fuel: session.route.fuel,
+      equipment: session.route.equipment,
+    });
+  }, [session.route.subsistence, session.route.fuel, session.route.equipment]);
+  const route = {
+    action: routeAction.value,
+    context: routeContext.value,
+    trigger: routeTrigger.value,
+    ...supplies,
+  };
+  function setRouteField(key: 'action' | 'context' | 'trigger', value: string) {
+    if (key === 'action') routeAction.setValue(value);
+    else if (key === 'context') routeContext.setValue(value);
+    else routeTrigger.setValue(value);
+  }
   const councilors = session.players.filter((p) => p.role === 'councilor');
 
   async function addBet() {
@@ -28,7 +56,7 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
         authorName: me.name,
       },
     });
-    if (ok) setBet('');
+    if (ok) betDraft.clear();
   }
 
   return (
@@ -89,7 +117,7 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
               <input
                 value={route.action}
                 placeholder="Ex.: Testar por 2 semanas e revisar juntos"
-                onChange={(event) => setRoute({ ...route, action: event.target.value })}
+                onChange={(event) => setRouteField('action', event.target.value)}
               />
             </label>
             <label className="field">
@@ -97,7 +125,7 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
               <input
                 value={route.context}
                 placeholder="Ex.: No nosso encontro de sábado, cuidando do tempo de cada pessoa"
-                onChange={(event) => setRoute({ ...route, context: event.target.value })}
+                onChange={(event) => setRouteField('context', event.target.value)}
               />
             </label>
             <label className="field">
@@ -105,7 +133,7 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
               <input
                 value={route.trigger}
                 placeholder="Ex.: Toda segunda, na revisão semanal"
-                onChange={(event) => setRoute({ ...route, trigger: event.target.value })}
+                onChange={(event) => setRouteField('trigger', event.target.value)}
               />
             </label>
             <h3>Linha de Suprimentos</h3>
@@ -117,11 +145,11 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
                   ['equipment', 'Equipamento (habilidades/ferramentas)'],
                 ] as const
               ).map(([key, label]) => (
-                <label key={key} className={`supply ${route[key] ? 'on' : ''}`}>
+                <label key={key} className={`supply ${supplies[key] ? 'on' : ''}`}>
                   <input
                     type="checkbox"
-                    checked={route[key]}
-                    onChange={(event) => setRoute({ ...route, [key]: event.target.checked })}
+                    checked={supplies[key]}
+                    onChange={(event) => setSupplies({ ...supplies, [key]: event.target.checked })}
                   />
                   {label}
                 </label>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FRAMES } from '../api';
+import { clearDraft, readDraft, writeDraft } from '../drafts';
 import type { CouncilSession, Player, SessionAction } from '../types';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import DivergenceCard from './DivergenceCard';
@@ -15,7 +16,9 @@ interface Props {
 }
 
 export default function DynamicBoardsView({ session, me, onAct, pending, pendingType }: Props) {
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(FRAMES.map((f) => [f.key, readDraft(session.code, `card:${f.key}`)])),
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [removeCard, setRemoveCard] = useState<{ id: string; text: string } | null>(null);
   const [removeDivergence, setRemoveDivergence] = useState<{ id: string; text: string } | null>(null);
@@ -34,7 +37,10 @@ export default function DynamicBoardsView({ session, me, onAct, pending, pending
         authorName: me.name,
       },
     });
-    if (ok) setDrafts((current) => ({ ...current, [frame]: '' }));
+    if (ok) {
+      clearDraft(session.code, `card:${frame}`);
+      setDrafts((current) => ({ ...current, [frame]: '' }));
+    }
   }
 
   return (
@@ -95,7 +101,10 @@ export default function DynamicBoardsView({ session, me, onAct, pending, pending
                     value={drafts[frame.key] || ''}
                     maxLength={600}
                     placeholder="Escreva aqui…"
-                    onChange={(event) => setDrafts({ ...drafts, [frame.key]: event.target.value })}
+                    onChange={(event) => {
+                      writeDraft(session.code, `card:${frame.key}`, event.target.value);
+                      setDrafts({ ...drafts, [frame.key]: event.target.value });
+                    }}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter') {
                         event.preventDefault();

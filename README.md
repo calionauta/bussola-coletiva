@@ -3,6 +3,18 @@
 Conselho de sabedoria em tempo real. Node + Express no servidor, React + Vite na tela.
 As salas ficam em arquivos JSON no disco; a presença e o limite de tentativas ficam só na memória.
 
+## Inspirações
+
+A Bússola Coletiva junta métodos de facilitação e escuta:
+
+- **Conselho de Sabedoria (Wisdom Council / Wise Democracy, Jim Rough):** grupo enfrenta um dilema comum e produz uma declaração pública, sem forçar consenso.
+- **Facilitação Dinâmica (Jim Rough):** os 4 quadros — preocupações, dados, desafios centrais e soluções.
+- **Deep Canvassing:** histórias vividas em primeira pessoa, com escuta sem debate.
+- **Ecoautoria e testemunhas externas (Michael White):** selos de ressonância que outras pessoas depositam sobre uma história.
+- **Cartografia de controvérsias e Teoria Ator-Rede (Bruno Latour):** forças materiais — regras, custos, sistemas e prazos — que também agem sobre o grupo.
+- **Divergência mantida:** discordâncias reais ficam registradas, com sinal de alarme e uma pessoa guardiã.
+- **Rumos e Rota Experimental:** caminhos de menor atrito, com ação, contexto e gatilho, após checar subsistência, combustível e equipamento.
+
 ## Rodar
 
 ```bash

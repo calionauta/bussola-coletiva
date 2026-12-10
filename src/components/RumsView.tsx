@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDraft } from '../hooks';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import type { CouncilSession, Player, SessionAction } from '../types';
 
@@ -12,7 +13,9 @@ interface Props {
 
 /** Mapeamento de Rumos: brechas de menor atrito e o que já funcionou antes. */
 export default function RumsView({ session, me, onAct, pending, pendingType }: Props) {
-  const [text, setText] = useState('');
+  const rumDraft = useDraft(session.code, 'rum');
+  const text = rumDraft.value;
+  const setText = rumDraft.setValue;
   const [workedBefore, setWorkedBefore] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
 
@@ -31,7 +34,7 @@ export default function RumsView({ session, me, onAct, pending, pendingType }: P
       },
     });
     if (ok) {
-      setText('');
+      rumDraft.clear();
       setWorkedBefore(false);
     }
   }

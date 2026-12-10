@@ -4,10 +4,12 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "typecheck": "tsc --noEmit",
+    "dev": "node scripts/version.mjs && tsx server.ts",
+    "typecheck": "node scripts/version.mjs && tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build",
+    "build": "node scripts/version.mjs && vite build",
+    "check": "node scripts/version.mjs && tsc --noEmit && vitest run && vite build",
+    "version:gen": "node scripts/version.mjs",
     "start": "NODE_ENV=production tsx server.ts"
   },
   "dependencies": {

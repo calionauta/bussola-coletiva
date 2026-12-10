@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aiDefault, makeRoomCode, parseProviders } from '../src/shared';
-import { applyAction, evaluateBell, requiresHostBadge, type RuleContext } from '../src/rules';
+import { aiDefault, APP_VERSION, makeRoomCode, parseProviders } from '../src/shared';
+import { applyAction, buildFullRecord, evaluateBell, requiresHostBadge, type RuleContext } from '../src/rules';
 import type { CouncilSession } from '../src/types';
 
 function ctx(over: Partial<RuleContext> = {}): RuleContext {
@@ -120,3 +120,67 @@ describe('etapas', () => {
     expect(requiresHostBadge(s, { type: 'setStage', stage: 'stories', playerId: 'guest' })).toBe(false);
   });
 });
+
+describe('ata completa', () => {
+  function richSession(over: Partial<CouncilSession> = {}): CouncilSession {
+    return baseSession({
+      stage: 'declaration',
+      isSealed: true,
+      cards: [
+        { id: 'c1', frame: 'concerns', text: 'Medo | real', authorId: 'host', authorName: 'Host' },
+        { id: 'c2', frame: 'data', text: 'Temos 2h', authorId: 'guest', authorName: 'Guest' },
+      ],
+      stories: [
+        { id: 's-open', authorId: 'host', authorName: 'Host', blindDraft: 'Relato aberto', mirrored: null, revealed: true },
+        { id: 's-secret', authorId: 'guest', authorName: 'Guest', blindDraft: 'SEGREDO NAO REVELAR', mirrored: null, revealed: false },
+      ],
+      seals: [
+        { id: 'seal1', storyId: 's-open', witnessId: 'guest', witnessName: 'Guest', type: 'word', content: 'Selo forte' },
+      ],
+      rums: [{ id: 'r1', text: 'Testar horta', workedBefore: true, authorId: 'host', authorName: 'Host' }],
+      bets: [{ id: 'b1', text: 'Revisar em 2 semanas', authorName: 'Host' }],
+      route: { action: 'Testar', context: 'Sábado', trigger: 'Segunda', subsistence: true, fuel: false, equipment: true },
+      ...over,
+    });
+  }
+
+  it('estrutura por etapas e pseudônimo estável', () => {
+    const md = buildFullRecord(richSession(), { identity: 'pseudonym', now: new Date('2026-12-10T12:00:00') });
+    expect(md).toContain('## 1 · Sala de Espera');
+    expect(md).toContain('## 2 · Conselho');
+    expect(md).toContain('## 3 · Histórias');
+    expect(md).toContain('## 4 · Rumos');
+    expect(md).toContain('## 5 · Pacto');
+    expect(md).toContain('## 6 · Declaração');
+    expect(md).toContain('Participante 1');
+    expect(md).toContain('Participante 2');
+    expect(md).not.toContain('Host');
+    expect(md).not.toContain('Guest');
+    expect(md).not.toContain('SEGREDO NAO REVELAR');
+    expect(md).toContain('Relato aberto');
+    expect(md).toContain('Selo forte');
+  });
+
+  it('anomino remove autores e nomes mostram quem escreveu', () => {
+    const anon = buildFullRecord(richSession(), { identity: 'anonymous' });
+    expect(anon).not.toContain('Host');
+    expect(anon).not.toContain('Guest');
+    expect(anon).not.toContain('Participante 1');
+    const named = buildFullRecord(richSession(), { identity: 'names' });
+    expect(named).toContain('Host');
+    expect(named).toContain('Guest');
+  });
+
+  it('texto com pipe não quebra a tabela', () => {
+    const s = richSession({
+      activeDivergences: [{
+        id: 'd1', objection: 'a | b', tensionActorId: null, tensionLabel: 't | u', canary: 'c', contingency: 'pausar', guardianId: 'guest', guardianName: 'Guest', createdBy: 'host', createdByName: 'Host',
+      }],
+    });
+    const md = buildFullRecord(s, { identity: 'pseudonym' });
+    expect(md).toContain('a / b');
+    expect(md).not.toContain('a | b');
+  });
+});
+
+describe('versão ativa', () => { it('tem valor no health', () => { expect(APP_VERSION.length).toBeGreaterThan(0); }); });

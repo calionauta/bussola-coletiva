@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useDraft } from '../hooks';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import type { CouncilSession, Player, SessionAction } from '../types';
 
@@ -11,7 +12,9 @@ interface Props {
 
 /** Alteração 1: inventário de atores não-humanos / restrições materiais. */
 export default function MaterialActorsSection({ session, me, onAct, pending }: Props) {
-  const [draft, setDraft] = useState('');
+  const actorDraft = useDraft(session.code, 'actor');
+  const draft = actorDraft.value;
+  const setDraft = actorDraft.setValue;
   const [removeTarget, setRemoveTarget] = useState<{ id: string; label: string } | null>(null);
 
   async function add() {
@@ -26,7 +29,7 @@ export default function MaterialActorsSection({ session, me, onAct, pending }: P
         createdBy: me.id,
       },
     });
-    if (ok) setDraft('');
+    if (ok) actorDraft.clear();
   }
 
   return (

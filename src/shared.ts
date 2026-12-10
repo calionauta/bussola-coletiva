@@ -1,4 +1,8 @@
 import type { AIProvider } from './rules';
+import { APP_VERSION as GENERATED_VERSION } from './version';
+
+/** Versão ativa do site no ar: hash curto do commit no build publicado, ou "dev" fora dele. */
+export const APP_VERSION = GENERATED_VERSION || 'dev';
 
 /*
  * Valores e avisos usados pelos dois servidores.

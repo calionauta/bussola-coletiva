@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { api, SEAL_TYPES } from '../api';
+import { useDraft } from '../hooks';
+import { clearDraft, readDraft, writeDraft } from '../drafts';
 import { LIMITS } from '../shared';
 import type { CouncilSession, Player, SessionAction } from '../types';
 
@@ -10,17 +12,22 @@ interface Props {
   pending: boolean;
   pendingType: string | null;
   onRefresh: () => void;
+  aiProvidersCount?: number;
 }
 
 /** Deep Canvassing na cabine hermética + Ecoautoria com testemunhas externas. */
-export default function StoriesView({ session, me, onAct, pending, pendingType, onRefresh }: Props) {
-  const [draft, setDraft] = useState('');
+export default function StoriesView({ session, me, onAct, pending, pendingType, onRefresh, aiProvidersCount }: Props) {
+  const storyDraft = useDraft(session.code, 'story');
+  const draft = storyDraft.value;
+  const setDraft = storyDraft.setValue;
   const [mirrorBusy, setMirrorBusy] = useState(false);
   const [mirrorPreview, setMirrorPreview] = useState<string | null>(null);
   const [mirrorNote, setMirrorNote] = useState<string | null>(null);
   const [mirrorError, setMirrorError] = useState<string | null>(null);
   const [sealType, setSealType] = useState<Record<string, string>>({});
-  const [sealText, setSealText] = useState<Record<string, string>>({});
+  const [sealText, setSealText] = useState<Record<string, string>>(() =>
+    Object.fromEntries(session.stories.map((s) => [s.id, readDraft(session.code, `seal:${s.id}`)])),
+  );
 
   const myStory = session.stories.find((story) => story.authorId === me.id);
   const others = session.stories.filter((story) => story.authorId !== me.id);
@@ -40,7 +47,7 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
         revealed: false,
       },
     });
-    if (ok) setDraft('');
+    if (ok) storyDraft.clear();
   }
 
   async function polish() {
@@ -74,7 +81,10 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
         content,
       },
     });
-    if (ok) setSealText((current) => ({ ...current, [storyId]: '' }));
+    if (ok) {
+      clearDraft(session.code, `seal:${storyId}`);
+      setSealText((current) => ({ ...current, [storyId]: '' }));
+    }
   }
 
   return (
@@ -92,6 +102,12 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
           {revealedCount}/{session.stories.length} relatos revelados
         </span>
       </section>
+
+      {aiProvidersCount === 0 && (
+        <p className="banner banner-warn">
+          Você está no modo local: o Espelho organiza o texto sem modelo de IA. Para usar um modelo, ele precisa ser configurado no servidor do site.
+        </p>
+      )}
 
       {!myStory && (
         <section className="panel">
@@ -230,7 +246,10 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
                                 SEAL_TYPES.find((item) => item.key === (sealType[story.id] || 'word'))?.hint ||
                                 'Seu selo'
                               }
-                              onChange={(event) => setSealText({ ...sealText, [story.id]: event.target.value })}
+                              onChange={(event) => {
+                                writeDraft(session.code, `seal:${story.id}`, event.target.value);
+                                setSealText({ ...sealText, [story.id]: event.target.value });
+                              }}
                               onKeyDown={(event) => {
                                 if (event.key === 'Enter') {
                                   event.preventDefault();

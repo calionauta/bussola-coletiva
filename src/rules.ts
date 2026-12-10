@@ -457,3 +457,172 @@ export function buildLocalDeclaration(session: CouncilSession): string {
   lines.push('');
   return lines.join('\n');
 }
+
+export type RecordIdentity = 'pseudonym' | 'names' | 'anonymous';
+
+const RECORD_FRAMES = [
+  { key: 'concerns', title: 'Preocupações / Frustrações', icon: '🌩️' },
+  { key: 'data', title: 'Dados / Informações', icon: '📊' },
+  { key: 'issues', title: 'Desafios Centrais', icon: '❓' },
+  { key: 'solutions', title: 'Soluções / Possibilidades', icon: '💡' },
+] as const;
+
+/** Uma linha só: texto com quebra de linha não vira item novo no Markdown. */
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Ata completa, item a item, por etapa. Padrão: pseudônimo estável da sala
+ * (Participante 1, 2… na ordem de entrada). `names` só para quem conduz.
+ * Relato não revelado nunca entra. Função pura: sem servidor, sem segredo.
+ */
+export function buildFullRecord(
+  session: CouncilSession,
+  opts: { identity?: RecordIdentity; now?: Date } = {},
+): string {
+  const identity = opts.identity ?? 'pseudonym';
+  const date = (opts.now ?? new Date()).toLocaleString('pt-BR');
+  const labelById = new Map<string, string>();
+  const labelByName = new Map<string, string>();
+  session.players.forEach((p, i) => {
+    const label =
+      identity === 'names' ? `${p.avatar} ${p.name}` : identity === 'anonymous' ? '' : `Participante ${i + 1}`;
+    labelById.set(p.id, label);
+    labelByName.set(p.name.toLowerCase(), label);
+  });
+  const who = (authorId: string | null | undefined, authorName?: string) => {
+    if (identity === 'anonymous') return '';
+    if (authorId && labelById.has(authorId)) return labelById.get(authorId) || '';
+    if (authorName && labelByName.has(authorName.toLowerCase()))
+      return labelByName.get(authorName.toLowerCase()) || '';
+    if (identity === 'names') return authorName || '';
+    return 'Participante';
+  };
+  const by = (authorId: string | null | undefined, authorName?: string) => {
+    const w = who(authorId, authorName);
+    return w ? ` _(${w})_` : '';
+  };
+  const lines: string[] = [];
+  lines.push(`# Ata completa — ${session.theme || 'Conselho sem tema definido'}`);
+  lines.push('');
+  lines.push(
+    `> Sala ${session.code} · ${date} · ${session.players.length} participante(s)` +
+      (identity === 'pseudonym'
+        ? ' · autores indicados por pseudônimo da sala'
+        : identity === 'anonymous'
+          ? ' · sem indicação de autoria'
+          : ' · autores indicados por nome'),
+  );
+  lines.push('');
+  lines.push('## 1 · Sala de Espera');
+  lines.push('');
+  lines.push(`- **Tema:** ${oneLine(session.theme || 'não definido')}`);
+  if (session.players.length === 0) {
+    lines.push('- _Nenhum participante registrado._');
+  } else if (identity === 'anonymous') {
+    lines.push(`- ${session.players.length} participante(s)`);
+  } else {
+    session.players.forEach((p, i) => {
+      const name = identity === 'names' ? `${p.avatar} ${p.name}` : `Participante ${i + 1}`;
+      lines.push(`- ${name} — ${p.role === 'councilor' ? 'conselheiro ativo' : 'ouvinte'}`);
+    });
+  }
+  if (session.materialActors.length === 0) {
+    lines.push('- **Forças materiais:** _nenhuma registrada._');
+  } else {
+    lines.push(
+      `- **Forças materiais:** ${session.materialActors.map((a) => oneLine(a.label)).join(' · ')}`,
+    );
+  }
+  lines.push('');
+  lines.push('## 2 · Conselho');
+  lines.push('');
+  for (const frame of RECORD_FRAMES) {
+    lines.push(`### ${frame.icon} ${frame.title}`);
+    lines.push('');
+    const cards = session.cards.filter((c) => c.frame === frame.key);
+    if (cards.length === 0) lines.push('_Nada registrado neste quadro._');
+    else cards.forEach((c) => lines.push(`- ${oneLine(c.text)}${by(c.authorId, c.authorName)}`));
+    lines.push('');
+  }
+  lines.push('## 3 · Histórias');
+  lines.push('');
+  const revealed = session.stories.filter((s) => s.revealed);
+  if (revealed.length === 0) {
+    lines.push('_Nenhum relato revelado._');
+  } else {
+    for (const story of revealed) {
+      lines.push(`### Relato${by(story.authorId, story.authorName)}`);
+      lines.push('');
+      lines.push(oneLine(story.mirrored || story.blindDraft));
+      lines.push('');
+      const seals = session.seals.filter((seal) => seal.storyId === story.id);
+      if (seals.length > 0) {
+        lines.push('**Selos de ressonância:**');
+        lines.push('');
+        seals.forEach((seal) =>
+          lines.push(`- ${oneLine(seal.content)}${by(seal.witnessId, seal.witnessName)}`),
+        );
+        lines.push('');
+      }
+    }
+  }
+  lines.push('_Relatos não revelados não fazem parte deste registro._');
+  lines.push('');
+  lines.push('## 4 · Rumos');
+  lines.push('');
+  if (session.rums.length === 0) lines.push('_Nenhum rumo mapeado._');
+  else
+    session.rums.forEach((r) =>
+      lines.push(`- ${oneLine(r.text)}${by(r.authorId, r.authorName)}${r.workedBefore ? ' · já funcionou antes' : ''}`),
+    );
+  lines.push('');
+  lines.push('## 5 · Pacto');
+  lines.push('');
+  lines.push('### Apostas coletivas');
+  lines.push('');
+  if (session.bets.length === 0) lines.push('_Nenhuma aposta registrada._');
+  else
+    session.bets.forEach((b, i) => lines.push(`${i + 1}. ${oneLine(b.text)}${by(null, b.authorName)}`));
+  lines.push('');
+  lines.push('### Rota experimental');
+  lines.push('');
+  lines.push(`- **Ação específica:** ${oneLine(session.route.action || 'não definida')}`);
+  lines.push(`- **Contexto:** ${oneLine(session.route.context || 'não definido')}`);
+  lines.push(`- **Gatilho habitual:** ${oneLine(session.route.trigger || 'não definido')}`);
+  lines.push(
+    `- **Suprimentos:** subsistência ${session.route.subsistence ? 'firme' : 'a revisar'} · combustível ${session.route.fuel ? 'firme' : 'a revisar'} · equipamento ${session.route.equipment ? 'firme' : 'a revisar'}`,
+  );
+  lines.push('');
+  lines.push('## 6 · Declaração');
+  lines.push('');
+  lines.push('### Divergências mantidas');
+  lines.push('');
+  if (session.activeDivergences.length === 0) {
+    lines.push('_Nenhuma divergência mantida registrada._');
+  } else {
+    lines.push(
+      '| Divergência / Objeção | Força / Ator da Tensão | Indicador de Alarme (Canário na Mina) | Guardião do Alerta | Ação de Contingência / Mandato de Pausa |',
+    );
+    lines.push('|---|---|---|---|---|');
+    session.activeDivergences.forEach((d) => {
+      const guardian =
+        identity === 'names'
+          ? d.guardianName || 'não designado'
+          : d.guardianId
+            ? who(d.guardianId, d.guardianName) || 'não designado'
+            : 'não designado';
+      const cells = [
+        oneLine(d.objection),
+        oneLine(d.tensionLabel),
+        oneLine(d.canary),
+        guardian,
+        oneLine(d.contingency || 'a decisão pausa imediatamente para reavaliação do conselho'),
+      ].map(escapeCell);
+      lines.push(`| ${cells.join(' | ')} |`);
+    });
+  }
+  lines.push('');
+  return lines.join('\n');
+}

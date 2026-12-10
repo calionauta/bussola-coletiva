@@ -21,7 +21,7 @@ import {
   type AIProvider,
   type RuleContext,
 } from './src/rules';
-import { parseProviders, aiDefault, callProvider, LIMITS, ERR, makeRoomCode, mirrorPrompt, emptySessionFields } from './src/shared';
+import { parseProviders, aiDefault, callProvider, LIMITS, ERR, makeRoomCode, mirrorPrompt, emptySessionFields, APP_VERSION } from './src/shared';
 import { createRealtimeTicket, publishRealtime } from './freebuff-realtime/server.js';
 
 interface Env {
@@ -434,7 +434,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   const roomMatch = path.match(/^\/api\/rooms\/([^/]+)(?:\/(.*))?$/);
 
   if (path === '/api/health' && method === 'GET') {
-    return json({ ok: true, rooms: await roomCount(env), ai: def, aiProviders: providers.length });
+    return json({ ok: true, version: APP_VERSION, rooms: await roomCount(env), ai: def, aiProviders: providers.length });
   }
 
   if (path === '/api/realtime/ticket') {

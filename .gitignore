@@ -8,6 +8,8 @@ data
 site-build/
 .freebuff-site-id.txt
 .wrangler/
+scripts/__pycache__/
+src/version.ts
 
 # segredos: nunca commitar (defesa em profundidade)
 .env

@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import { api } from '../api';
-import type { CouncilSession, Declaration } from '../types';
+import { buildFullRecord, type RecordIdentity } from '../rules';
+import type { CouncilSession, Declaration, Player } from '../types';
 import DivergenceCard from './DivergenceCard';
 import MarkdownBlock from './MarkdownBlock';
 
 interface Props {
   session: CouncilSession;
+  me?: Player | null;
+  aiProvidersCount?: number;
 }
 
-export default function DeclarationView({ session }: Props) {
+export default function DeclarationView({ session, me = null, aiProvidersCount }: Props) {
   const [declaration, setDeclaration] = useState<Declaration | null>(session.declaration);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [recordIdentity, setRecordIdentity] = useState<RecordIdentity>('pseudonym');
 
   const current = declaration ?? session.declaration;
 
@@ -38,6 +42,21 @@ export default function DeclarationView({ session }: Props) {
     } catch {
       setError('O navegador bloqueou a cópia. Selecione o texto manualmente.');
     }
+  }
+
+  function downloadFull() {
+    const isHost = Boolean(me && session.hostId === me.id);
+    const identity: RecordIdentity = isHost && recordIdentity === 'names' ? 'names' : 'pseudonym';
+    const blob = new Blob([buildFullRecord(session, { identity })], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ata-completa-bussola-${session.code}.md`;
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
   function download() {
@@ -81,6 +100,15 @@ export default function DeclarationView({ session }: Props) {
           <button type="button" className="btn" disabled={!current} onClick={download}>
             Baixar .md
           </button>
+          <button type="button" className="btn" onClick={downloadFull}>
+            Baixar ata completa (.md)
+          </button>
+          {me && session.hostId === me.id && (
+            <label className="supply">
+              <input type="checkbox" checked={recordIdentity === 'names'} onChange={(e) => setRecordIdentity(e.target.checked ? 'names' : 'pseudonym')} />
+              incluir nomes reais na ata completa
+            </label>
+          )}
           <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
             Imprimir
           </button>
@@ -88,6 +116,12 @@ export default function DeclarationView({ session }: Props) {
       </section>
 
       {error && <p className="banner banner-error">{error}</p>}
+
+      {aiProvidersCount === 0 && (
+        <p className="banner banner-warn no-print">
+          Você está no modo local: a ata foi organizada sem modelo de IA. Para usar um modelo, ele precisa ser configurado no servidor do site.
+        </p>
+      )}
 
       {current?.warning && <p className="banner banner-warn no-print">⚠️ {current.warning}</p>}
 

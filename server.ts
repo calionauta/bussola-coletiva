@@ -17,7 +17,7 @@ import {
   roomAIChoice as roomAIChoiceShared,
   type AIProvider,
 } from './src/rules';
-import { parseProviders, aiDefault, callProvider, LIMITS, ERR, makeRoomCode, mirrorPrompt, emptySessionFields } from './src/shared';
+import { parseProviders, aiDefault, callProvider, LIMITS, ERR, makeRoomCode, mirrorPrompt, emptySessionFields, APP_VERSION } from './src/shared';
 
 const PORT = Number(process.env.PORT || 3000);
 /* IA opcional: qualquer serviço compatível com a API de chat da OpenAI.
@@ -634,7 +634,7 @@ async function start() {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, rooms: rooms.size, ai: AI_DEFAULT, aiProviders: AI_PROVIDERS.length });
+    res.json({ ok: true, version: APP_VERSION, rooms: rooms.size, ai: AI_DEFAULT, aiProviders: AI_PROVIDERS.length });
   });
 
   await loadRooms();
