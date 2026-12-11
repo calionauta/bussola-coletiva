@@ -7,6 +7,7 @@ import {
   applyAction as applyRule,
   evaluateBell,
   evaluateStageAdvance,
+  exampleExpired,
   requiresHostBadge,
   pendingRequests,
   pruneRequests,
@@ -213,12 +214,14 @@ function freshCode(): string {
   return code;
 }
 
-function newSession(theme: string): CouncilSession {
+function newSession(theme: string, example = false): CouncilSession {
   const session: CouncilSession = {
     id: randomUUID(),
     code: freshCode(),
     ...emptySessionFields(),
     theme,
+    example,
+    createdAt: now(),
     // Segredos da sala: ficam só no disco e nunca saem no serialize.
     key: newSecret(),
     hostKey: newSecret(),
@@ -238,6 +241,29 @@ function evaluateRoom(session: CouncilSession) {
 
 function findRoom(codeParam: string): CouncilSession | undefined {
   return rooms.get(String(codeParam || '').toUpperCase());
+}
+
+async function deleteRoomFile(session: CouncilSession) {
+  await (saves.get(session.code) ?? Promise.resolve()).catch(() => undefined);
+  rooms.delete(session.code);
+  roomFiles.delete(session.code);
+  saves.delete(session.code);
+  for (const key of [...presence.keys()]) {
+    if (key.startsWith(`${session.code}:`)) presence.delete(key);
+  }
+  const file = path.join(DATA_DIR, `${session.code}.json`);
+  await unlink(file).catch(() => undefined);
+  await unlink(`${file}.tmp`).catch(() => undefined);
+}
+
+/**
+ * Sala de exemplo vencida: apaga sozinha. Roda no carregamento e na
+ * varredura periódica local — onde há acesso a quem entra, a sala some.
+ */
+async function sweepExpiredExamples() {
+  for (const session of [...rooms.values()]) {
+    if (exampleExpired(session, now(), session.createdAt)) await deleteRoomFile(session);
+  }
 }
 
 /** Assinatura do conteúdo: muda quando a mesa muda, então a ata pode ficar velha. */
@@ -287,15 +313,22 @@ async function start() {
 
   app.post('/api/rooms', (req, res) => {
     const theme = String(req.body?.theme || '').slice(0, LIMITS.theme);
-    const session = newSession(theme);
+    // Sala de exemplo só nasce do botão da tela. Tema digitado não marca.
+    const example = req.body?.example === true && theme === 'Exemplo — pode apagar quando terminar';
+    const session = newSession(theme, example);
     // A chave só aparece aqui e no link. Depois disso, só com ela.
     res.status(201).json({ session: serialize(session, null), key: session.key });
   });
 
-  app.get('/api/rooms/:code', (req, res) => {
+  app.get('/api/rooms/:code', async (req, res) => {
     const session = findRoom(req.params.code);
     if (!session) {
       res.status(404).json({ error: ERR.roomNotFound });
+      return;
+    }
+    if (exampleExpired(session, now(), session.createdAt)) {
+      await deleteRoomFile(session);
+      res.status(410).json({ error: ERR.exampleExpired, gone: true, expired: true });
       return;
     }
     const denied = roomKeyError(req, session);
@@ -326,23 +359,19 @@ async function start() {
       return;
     }
     // Espera a gravação pendente acabar: senão ela recria o arquivo depois do apagar.
-    await (saves.get(session.code) ?? Promise.resolve()).catch(() => undefined);
-    rooms.delete(session.code);
-    roomFiles.delete(session.code);
-    saves.delete(session.code);
-    for (const key of [...presence.keys()]) {
-      if (key.startsWith(`${session.code}:`)) presence.delete(key);
-    }
-    const file = path.join(DATA_DIR, `${session.code}.json`);
-    await unlink(file).catch(() => undefined);
-    await unlink(`${file}.tmp`).catch(() => undefined);
+    await deleteRoomFile(session);
     res.json({ ok: true, code: session.code, deleted: true });
   });
 
-  app.post('/api/rooms/:code/join', (req, res) => {
+  app.post('/api/rooms/:code/join', async (req, res) => {
     const session = findRoom(req.params.code);
     if (!session) {
       res.status(404).json({ error: ERR.roomNotFound });
+      return;
+    }
+    if (exampleExpired(session, now(), session.createdAt)) {
+      await deleteRoomFile(session);
+      res.status(410).json({ error: ERR.exampleExpired, gone: true, expired: true });
       return;
     }
     const ip = req.ip || 'sem-ip';
@@ -397,10 +426,15 @@ async function start() {
     });
   });
 
-  app.post('/api/rooms/:code/actions', (req, res) => {
+  app.post('/api/rooms/:code/actions', async (req, res) => {
     const session = findRoom(req.params.code);
     if (!session) {
       res.status(404).json({ error: ERR.roomNotFound });
+      return;
+    }
+    if (exampleExpired(session, now(), session.createdAt)) {
+      await deleteRoomFile(session);
+      res.status(410).json({ error: ERR.exampleExpired, gone: true, expired: true });
       return;
     }
     const denied = roomKeyError(req, session);
@@ -637,10 +671,14 @@ async function start() {
   });
 
   app.get('/api/health', (_req, res) => {
+    void sweepExpiredExamples();
     res.json({ ok: true, version: APP_VERSION, rooms: rooms.size, ai: AI_DEFAULT, aiProviders: AI_PROVIDERS.length });
   });
 
   await loadRooms();
+  // Sala de exemplo vencida some mesmo sem ninguém entrar nela (só no local;
+  // em produção, Sites não tem cron: a expiração acontece no acesso à sala).
+  setInterval(() => void sweepExpiredExamples().catch(() => undefined), 60_000).unref?.();
 
   if (process.env.NODE_ENV === 'production') {
     const dist = path.join(process.cwd(), 'dist');

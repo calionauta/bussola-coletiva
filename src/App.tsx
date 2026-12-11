@@ -111,7 +111,7 @@ export default function App() {
       const message = err instanceof Error ? err.message : 'Não foi possível carregar a sala.';
       setError(message);
       if (message.startsWith('Esta sala pede convite')) setNoKey(true);
-      if (message.startsWith('Sala não encontrada')) {
+      if (message.startsWith('Sala não encontrada') || message.startsWith('Esta sala de exemplo expirou')) {
         setRoomGone(true);
         setSession(null);
       }
@@ -318,7 +318,9 @@ export default function App() {
     <div className="app-shell">
       <ExpeditionHeader session={session} code={code} me={me} onAct={act} pending={pending} aiProviders={aiProviders} onDeleteRoom={deleteRoom} />
       {session?.theme === EXAMPLE_THEME && (
-        <div className="banner banner-warn" role="status">Sala de exemplo descartável. Apague-a quando terminar de testar.</div>
+        <div className="banner banner-warn" role="status">
+          Sala de exemplo descartável. Ela expira sozinha em 2 horas. Apague-a quando terminar de testar.
+        </div>
       )}
       {pending && (
         <div className="banner banner-pending" role="status" aria-live="polite">
@@ -451,7 +453,7 @@ function HomeScreen({ onEnter }: { onEnter: (code: string, key?: string) => void
   async function createSampleRoom() {
     setError(null);
     try {
-      const created = await api.createRoom(EXAMPLE_THEME);
+      const created = await api.createRoom(EXAMPLE_THEME, true);
       const code = created.session.code;
       const joined = await api.join(code, { name: 'Exemplo', avatar: '🧭', role: 'councilor' });
       const playerId = joined.playerId;
@@ -505,7 +507,7 @@ function HomeScreen({ onEnter }: { onEnter: (code: string, key?: string) => void
           <button type="button" className="btn" onClick={createSampleRoom}>
             Criar sala de exemplo
           </button>
-          <p className="muted tiny">A sala de exemplo já vem pronta para testar. Apague-a quando terminar.</p>
+          <p className="muted tiny">A sala de exemplo já vem pronta para testar. Ela expira sozinha em 2 horas — apague-a quando terminar.</p>
         </section>
         <section className="panel">
           <h2>Entrar numa sala</h2>

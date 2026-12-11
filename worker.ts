@@ -10,6 +10,7 @@ import {
   applyAction as applyRule,
   evaluateBell,
   evaluateStageAdvance,
+  exampleExpired,
   requiresHostBadge,
   pendingRequests,
   pruneRequests,
@@ -147,6 +148,22 @@ async function roomCount(env: Env) {
 async function deleteRoomRows(env: Env, code: string) {
   await env.DB.prepare('DELETE FROM presence WHERE room_code = ?').bind(code).run();
   await env.DB.prepare('DELETE FROM rooms WHERE code = ?').bind(code).run();
+}
+
+/**
+ * Sala de exemplo vencida: apaga sozinha no acesso. Sem cron nos Sites,
+ * é o carregamento da sala que cobra o prazo — e ninguém entra nela vencida.
+ */
+async function sweepExample(env: Env, code: string, loaded: LoadedRow): Promise<boolean> {
+  if (!loaded.session.example) return false;
+  // updatedAt é a última gravação: sala de exemplo quase não muda sozinha.
+  const since = loaded.session.createdAt ?? loaded.updatedAt;
+  if (!exampleExpired(loaded.session, now(), since)) return false;
+  await deleteRoomRows(env, code);
+  const ctx = (globalThis as any).__bussolaCtx;
+  if (ctx?.waitUntil) ctx.waitUntil(publishChanged(env, code));
+  else void publishChanged(env, code);
+  return true;
 }
 
 async function loadPresence(env: Env, code: string) {
@@ -326,7 +343,7 @@ async function mutateRoom<T>(
   return null;
 }
 
-async function newSession(env: Env, theme: string): Promise<CouncilSession> {
+async function newSession(env: Env, theme: string, example = false): Promise<CouncilSession> {
   let code = makeRoomCode();
   for (;;) {
     const existing = await env.DB.prepare('SELECT code FROM rooms WHERE code = ?').bind(code).first();
@@ -338,6 +355,8 @@ async function newSession(env: Env, theme: string): Promise<CouncilSession> {
     code,
     ...emptySessionFields(),
     theme,
+    example,
+    createdAt: now(),
     key: newSecret(),
     hostKey: newSecret(),
   };
@@ -355,6 +374,7 @@ async function handleRealtimeTicket(request: Request, env: Env, url: URL) {
   if (!code) return json({ error: 'Informe a sala.' }, 400);
   const loaded = await loadRoomRow(env, code);
   if (!loaded) return json({ error: ERR.roomNotFound }, 404);
+  if (await sweepExample(env, code, loaded)) return json({ error: ERR.exampleExpired, gone: true, expired: true }, 410);
   const denied = roomKeyError(request.headers, loaded.session);
   if (denied) return json({ error: denied }, 403);
   if (!playerId || !loaded.session.players.some((p) => p.id === playerId)) {
@@ -451,7 +471,9 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       return json({ error: 'Limite de salas atingido. Tente mais tarde.' }, 429);
     }
     const theme = String(body.theme || '').slice(0, LIMITS.theme);
-    const session = await newSession(env, theme);
+    // Sala de exemplo só nasce do botão da tela. Tema digitado não marca.
+    const example = body.example === true && theme === 'Exemplo — pode apagar quando terminar';
+    const session = await newSession(env, theme, example);
     await noteCreate(env, ip);
     const presenceMap = new Map<string, number>();
     return json({ session: await serialize(session, null, presenceMap, providers, def), key: session.key }, 201);
@@ -462,6 +484,10 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
   const rest = roomMatch[2] || '';
   const loaded = await loadRoomRow(env, code);
   if (!loaded) return json({ error: ERR.roomNotFound }, 404);
+  // Prazo da sala de exemplo: vencida, apaga e não serve mais.
+  if (await sweepExample(env, code, loaded)) {
+    return json({ error: ERR.exampleExpired, gone: true, expired: true }, 410);
+  }
   const session = loaded.session;
   const presenceMap = await loadPresence(env, code);
   const viewerId = request.headers.get('x-player-id') || null;

@@ -70,10 +70,10 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  async createRoom(theme: string) {
+  async createRoom(theme: string, example = false) {
     const data = await request<{ session: CouncilSession; key: string }>('/api/rooms', {
       method: 'POST',
-      body: JSON.stringify({ theme }),
+      body: JSON.stringify({ theme, example }),
     });
     saveRoomKey(data.session.code, data.key);
     return data;
