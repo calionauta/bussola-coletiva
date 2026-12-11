@@ -24,6 +24,8 @@ export const LIMITS = {
   keyMaxFails: 20,
   requestTtlMs: 10 * 60_000,
   backupKeep: 8,
+  /** Sala de exemplo: depois deste prazo o servidor a apaga sozinha. */
+  exampleTtlMs: 2 * 60 * 60_000,
   aiTimeoutMs: 30_000,
 } as const;
 
@@ -38,6 +40,8 @@ export const ERR = {
   councilNotReady:
     'Entrar no Conselho usa o mesmo sinal do sino: todos os conselheiros ativos precisam marcar “estou pronto”.',
   noCouncilors: 'Nesta mesa não há conselheiro ativo. Quem conduz pode selar as portas agora.',
+  /** Sala de exemplo vencida: o servidor já apagou. A tela mostra a sala apagada. */
+  exampleExpired: 'Esta sala de exemplo expirou e foi apagada. Crie outra quando quiser testar.',
 } as const;
 
 export const DEFAULT_AI_BASE_URL = 'https://api.openai.com/v1';
@@ -185,6 +189,8 @@ export function emptySessionFields() {
     bets: [],
     route: { action: '', context: '', trigger: '', subsistence: false, fuel: false, equipment: false },
     isSealed: false,
+    /** Sala de exemplo: fora da tela, não vem de tema digitado. */
+    example: false,
     bellEndsAt: null,
     stageAdvanceEndsAt: null,
     stageAdvanceById: null,

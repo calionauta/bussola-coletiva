@@ -33,6 +33,18 @@ export function roomAIChoice(session: CouncilSession, providers: AIProvider[], d
   return def;
 }
 
+/** Sala de exemplo vencida? O prazo corre da criação. Sala normal nunca vence. */
+export function exampleExpired(
+  session: CouncilSession,
+  nowMs: number,
+  bornAtMs: number | null | undefined,
+  ttlMs: number = LIMITS.exampleTtlMs,
+) {
+  if (!session.example) return false;
+  if (!bornAtMs) return false;
+  return nowMs - bornAtMs >= ttlMs;
+}
+
 /** Quem ainda falta para o sinal de “estou pronto” fechar. Serve ao sino e ao rodapé. */
 export function councilorsReady(session: CouncilSession) {
   const councilors = session.players.filter((p) => p.role === 'councilor');

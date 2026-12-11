@@ -6,6 +6,7 @@ import {
   councilGate,
   evaluateBell,
   evaluateStageAdvance,
+  exampleExpired,
   requiresHostBadge,
   type RuleContext,
 } from '../src/rules';
@@ -193,6 +194,26 @@ describe('ata completa', () => {
 });
 
 describe('versão ativa', () => { it('tem valor no health', () => { expect(APP_VERSION.length).toBeGreaterThan(0); }); });
+
+describe('prazo da sala de exemplo', () => {
+  it('sala de exemplo vence após 2 horas da criação', () => {
+    const s = baseSession({ example: true, createdAt: 1_000 });
+    expect(exampleExpired(s, 1_000, 1_000)).toBe(false);
+    expect(exampleExpired(s, 1_000 + 2 * 60 * 60_000 - 1, 1_000)).toBe(false);
+    expect(exampleExpired(s, 1_000 + 2 * 60 * 60_000, 1_000)).toBe(true);
+  });
+
+  it('sala normal nunca vence', () => {
+    const s = baseSession({ createdAt: 1_000 });
+    expect(exampleExpired(s, 999_999_999_999, 1_000)).toBe(false);
+  });
+
+  it('sem hora de nascimento, sala de exemplo não vence por engano', () => {
+    const s = baseSession({ example: true });
+    expect(exampleExpired(s, 999_999_999_999, null)).toBe(false);
+    expect(exampleExpired(s, 999_999_999_999, undefined)).toBe(false);
+  });
+});
 
 describe('avanço proposto', () => {
   const sealed = () => baseSession({ stage: 'council', isSealed: true });

@@ -128,6 +128,10 @@ export interface CouncilSession {
   bets: Bet[];
   route: ExperimentalRoute;
   isSealed: boolean;
+  /** Sala de exemplo criada pelo botão: o servidor apaga sozinha no prazo. */
+  example?: boolean;
+  /** Nascimento da sala (ms). Prazo da sala de exemplo corre daqui. */
+  createdAt?: number;
   bellEndsAt: number | null;
   /** Avanço de etapa proposto: quando chegar a hora, a mesa avança sozinha. */
   stageAdvanceEndsAt?: number | null;
