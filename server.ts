@@ -243,15 +243,19 @@ function findRoom(codeParam: string): CouncilSession | undefined {
   return rooms.get(String(codeParam || '').toUpperCase());
 }
 
-async function deleteRoomFile(session: CouncilSession) {
-  await (saves.get(session.code) ?? Promise.resolve()).catch(() => undefined);
-  rooms.delete(session.code);
-  roomFiles.delete(session.code);
-  saves.delete(session.code);
+async function deleteRoomFile(codeOrSession: string | CouncilSession) {
+  const code = typeof codeOrSession === 'string' ? codeOrSession : codeOrSession.code;
+  await (saves.get(code) ?? Promise.resolve()).catch(() => undefined);
+  // Uma gravação pedida justo antes da remoção pode entrar na fila enquanto
+  // esperamos: espera de novo, senão ela recria o arquivo depois do apagar.
+  await (saves.get(code) ?? Promise.resolve()).catch(() => undefined);
+  rooms.delete(code);
+  roomFiles.delete(code);
+  saves.delete(code);
   for (const key of [...presence.keys()]) {
-    if (key.startsWith(`${session.code}:`)) presence.delete(key);
+    if (key.startsWith(`${code}:`)) presence.delete(key);
   }
-  const file = path.join(DATA_DIR, `${session.code}.json`);
+  const file = path.join(DATA_DIR, `${code}.json`);
   await unlink(file).catch(() => undefined);
   await unlink(`${file}.tmp`).catch(() => undefined);
 }
@@ -259,10 +263,24 @@ async function deleteRoomFile(session: CouncilSession) {
 /**
  * Sala de exemplo vencida: apaga sozinha. Roda no carregamento e na
  * varredura periódica local — onde há acesso a quem entra, a sala some.
+ * Também remove do disco sala de exemplo vencida que nunca entrou na
+ * memória (ficou só o arquivo): sem isso, ela voltaria a cada reinício.
  */
 async function sweepExpiredExamples() {
   for (const session of [...rooms.values()]) {
     if (exampleExpired(session, now(), session.createdAt)) await deleteRoomFile(session);
+  }
+  const files = await readdir(DATA_DIR).catch(() => [] as string[]);
+  for (const file of files) {
+    if (!file.endsWith('.json')) continue;
+    const code = file.slice(0, -'.json'.length);
+    if (rooms.has(code)) continue;
+    try {
+      const stale = JSON.parse(await readFile(path.join(DATA_DIR, file), 'utf8')) as CouncilSession;
+      if (exampleExpired(stale, now(), stale.createdAt)) await deleteRoomFile(code);
+    } catch {
+      // Arquivo ilegível fora da memória: fica onde está, igual ao loadRooms.
+    }
   }
 }
 
@@ -678,6 +696,8 @@ async function start() {
   await loadRooms();
   // Sala de exemplo vencida some mesmo sem ninguém entrar nela (só no local;
   // em produção, Sites não tem cron: a expiração acontece no acesso à sala).
+  // No carregamento, retira também a que sobrou só no disco.
+  await sweepExpiredExamples();
   setInterval(() => void sweepExpiredExamples().catch(() => undefined), 60_000).unref?.();
 
   if (process.env.NODE_ENV === 'production') {
