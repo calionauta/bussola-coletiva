@@ -159,7 +159,7 @@ export const FRAMES = [
   {
     key: 'issues' as const,
     title: 'Desafios Centrais',
-    hint: '“Como nós podemos?” — a dor reformulada como convite criativo.',
+    hint: 'Transforme uma preocupação em pergunta para o grupo. Ex.: “Como nós podemos cuidar da horta sem sobrecarregar uma pessoa só?”',
     icon: '❓',
   },
   {

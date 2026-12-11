@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { roomLink, STAGE_LABELS } from '../api';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
-import { useBellCountdown } from '../hooks';
+import { useCountdown } from '../hooks';
 import type { CouncilSession, Player, SessionAction } from '../types';
 
 interface Props {
@@ -25,7 +25,8 @@ export default function ExpeditionHeader({ session, code, me, onAct, pending, ai
   const [aiOpen, setAiOpen] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const remaining = useBellCountdown(session?.bellEndsAt ?? null);
+  const remaining = useCountdown(session?.bellEndsAt);
+  const advanceRemaining = useCountdown(session?.stageAdvanceEndsAt);
 
   const actors = session?.materialActors ?? [];
   const councilors = session?.players.filter((p) => p.role === 'councilor') ?? [];
@@ -63,6 +64,7 @@ export default function ExpeditionHeader({ session, code, me, onAct, pending, ai
             <strong>Bússola Coletiva</strong>
             <span className="room-code">sala {code}</span>
           </div>
+          {session?.theme && <p className="hud-theme" title="Tema do conselho">{session.theme}</p>}
         </div>
 
         <nav className="stage-nav" aria-label="Etapas da expedição">
@@ -288,6 +290,9 @@ export default function ExpeditionHeader({ session, code, me, onAct, pending, ai
           )}
           {remaining > 0 && !session?.isSealed && (
             <span className="pill pill-bell">🔔 sino em {remaining}s</span>
+          )}
+          {session?.stageAdvanceEndsAt && me && (
+            <span className="pill pill-bell advance-pill" role="status">⏳ Avançando em {advanceRemaining}s… <button type="button" className="btn-link" disabled={pending} onClick={() => void onAct({ type: 'cancelStageAdvance', playerId: me.id })}>Esperar mais</button></span>
           )}
         </div>
       </div>

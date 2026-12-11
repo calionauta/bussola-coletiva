@@ -1,31 +1,36 @@
 import { useState } from 'react';
 import { AVATARS } from '../api';
-import { useBellCountdown } from '../hooks';
+import { useCountdown } from '../hooks';
+import { councilGate, councilorsReady } from '../rules';
 import type { CouncilSession, Player, PlayerRole, SessionAction } from '../types';
 import ConfirmSealModal from './ConfirmSealModal';
 import MaterialActorsSection from './MaterialActorsSection';
 import SetupModal from './SetupModal';
+import StageFooter from './StageFooter';
 
 interface Props {
   session: CouncilSession;
   me: Player | null;
   busy: boolean;
   pending: boolean;
+  pendingType?: string | null;
   onJoin: (name: string, avatar: string, role: PlayerRole) => void;
   onAct: (action: SessionAction) => Promise<boolean>;
   onExit: () => void;
 }
 
-export default function LobbyView({ session, me, busy, pending, onJoin, onAct, onExit }: Props) {
+export default function LobbyView({ session, me, busy, pending, pendingType, onJoin, onAct, onExit }: Props) {
   const [name, setName] = useState(me?.name ?? '');
   const [avatar, setAvatar] = useState(me?.avatar ?? AVATARS[0]);
   const [role, setRole] = useState<PlayerRole>(me?.role ?? 'councilor');
   const [setupOpen, setSetupOpen] = useState(false);
   const [sealOpen, setSealOpen] = useState(false);
-  const remaining = useBellCountdown(session.bellEndsAt);
+  const remaining = useCountdown(session.bellEndsAt);
 
-  const councilors = session.players.filter((p) => p.role === 'councilor');
-  const readyCount = councilors.filter((p) => p.ready).length;
+  const ready = councilorsReady(session);
+  const gate = councilGate(session);
+  // O rodapé explica o que falta: os nomes de quem ainda não marcou “estou pronto”.
+  const footerBlock = gate && ready.waiting.length > 0 ? `${gate} Falta pouco: ${ready.waiting.join(', ')}.` : gate;
 
   if (!me) {
     return (
@@ -128,7 +133,7 @@ export default function LobbyView({ session, me, busy, pending, onJoin, onAct, o
         <header className="panel-head">
           <h2>Quem está na mesa ({session.players.length})</h2>
           <span className={`pill ${session.isSealed ? 'pill-sealed' : ''}`}>
-            {session.isSealed ? '🔒 selada' : `${readyCount}/${councilors.length} prontos`}
+            {session.isSealed ? '🔒 selada' : `${ready.ready}/${ready.total} prontos`}
           </span>
         </header>
         {session.players.length === 0 ? (
@@ -221,27 +226,38 @@ export default function LobbyView({ session, me, busy, pending, onJoin, onAct, o
         </section>
       )}
 
-      {session.isSealed && (
-        <section className="panel">
-          <p className="muted">
-            As portas estão seladas. Novos participantes entram apenas como observadores. O conselho está em curso.
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={pending}
-            onClick={() => void onAct({ type: 'setStage', stage: 'council', playerId: me.id })}
-          >
-            {pending ? '⏳ Enviando…' : 'Entrar no Conselho →'}
-          </button>
-        </section>
-      )}
+      {/* Passo do lobby: a mesa entra no Conselho pela contagem do sino. O
+          rodapé mostra essa mesma contagem e quem conduz pode entrar já.
+          Entrar sela as portas. */}
+      <section className="panel">
+        <StageFooter
+          note={
+            session.isSealed
+              ? 'As portas estão seladas. Novos participantes entram apenas como observadores. O conselho está em curso.'
+              : 'As portas ainda estão abertas. Entrar no Conselho sela as portas: quem chegar depois entra como ouvinte.'
+          }
+          nextStage="council"
+          nextLabel="Entrar no Conselho"
+          meId={me.id}
+          isHost={me.id === session.hostId}
+          advancePending={pending && pendingType === 'setStage'}
+          proposePending={pending && pendingType === 'proposeStageAdvance'}
+          advanceInProgress={Boolean(session.bellEndsAt)}
+          advanceText={
+            remaining > 0
+              ? `A mesa entra no Conselho em ${remaining}s. Para mais tempo, use “Ainda não! (+45s)” acima.`
+              : undefined
+          }
+          blockReason={footerBlock}
+          onAct={onAct}
+        />
+      </section>
 
       {sealOpen && (
         <ConfirmSealModal
           pending={pending}
-          readyCount={readyCount}
-          councilorCount={councilors.length}
+          readyCount={ready.ready}
+          councilorCount={ready.total}
           onCancel={() => setSealOpen(false)}
           onConfirm={async () => {
             if (await onAct({ type: 'seal' })) setSealOpen(false);

@@ -3,6 +3,7 @@ import { useDraft } from '../hooks';
 import type { CouncilSession, Player, SessionAction } from '../types';
 import DivergenceCard from './DivergenceCard';
 import DivergenceModal from './DivergenceModal';
+import StageFooter from './StageFooter';
 
 interface Props {
   session: CouncilSession;
@@ -67,7 +68,7 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
           <h1>{session.theme || 'Pacto do Conselho'}</h1>
         </div>
         <button type="button" className="btn btn-warn btn-solene" disabled={pending} onClick={() => setModalOpen(true)}>
-          ⚡ Registrar Divergência Ativa (Objeção Real)
+          ⚡ Registrar divergência — só o que surgiu no fim; as de cedo já estão na lista
         </button>
       </section>
 
@@ -225,19 +226,17 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
         </section>
       </div>
 
-      <div className="stage-footer">
-        <p className="muted">
-          A declaração final terá as duas metades: acordos ativos e divergências mantidas.
-        </p>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={pending}
-          onClick={() => void onAct({ type: 'setStage', stage: 'declaration', playerId: me.id })}
-        >
-          {pending && pendingType === 'setStage' ? '⏳ Enviando…' : 'Fechar o Conselho e gerar declaração →'}
-        </button>
-      </div>
+      <StageFooter
+        note="A declaração final terá as duas metades: acordos ativos e divergências mantidas."
+        nextStage="declaration"
+        nextLabel="Fechar o Conselho e gerar declaração"
+        meId={me.id}
+        isHost={me.id === session.hostId}
+        advancePending={pending && pendingType === 'setStage'}
+        proposePending={pending && pendingType === 'proposeStageAdvance'}
+        advanceInProgress={Boolean(session.stageAdvanceEndsAt)}
+        onAct={onAct}
+      />
 
       {modalOpen && (
         <DivergenceModal

@@ -45,6 +45,8 @@ export default function App() {
   const pendingRef = useRef(false);
   const pending = pendingType !== null;
   const sessionVersionRef = useRef<number | undefined>(undefined);
+  // Fim da contagem de avanço, lido pela busca de reserva sem reiniciar a conexão.
+  const advanceEndsAtRef = useRef<number | null>(null);
 
   // Aplica a sala devolvida, sem deixar uma busca antiga (mais lenta) apagar
   // um resultado mais novo que já chegou pela resposta do POST de quem clicou.
@@ -131,6 +133,19 @@ export default function App() {
     bellOpen.current = Boolean(session?.bellEndsAt && !session.isSealed);
   }, [session?.bellEndsAt, session?.isSealed]);
 
+  useEffect(() => {
+    advanceEndsAtRef.current = session?.stageAdvanceEndsAt ?? null;
+  }, [session?.stageAdvanceEndsAt]);
+
+  // No fim da contagem, uma busca só fecha o passo: nenhuma tela espera o
+  // próximo tique da busca de reserva.
+  useEffect(() => {
+    const endsAt = session?.stageAdvanceEndsAt;
+    if (!endsAt) return;
+    const timer = window.setTimeout(() => void refresh(), Math.max(0, endsAt - Date.now()) + 200);
+    return () => window.clearTimeout(timer);
+  }, [session?.stageAdvanceEndsAt, refresh]);
+
   // Tempo real híbrido: uma conexão só. O aviso "a sala mudou" dispara uma
   // única busca. Se a conexão cair, volta a buscar a cada 5s até reconectar.
   // A busca de reserva é também o sinal de presença (quem conduz online).
@@ -164,16 +179,21 @@ export default function App() {
         }
       },
     });
-    // Um relógio só: desconectado busca a cada 5s; conectado busca a
-    // cada 2s só com o sino aberto (para sair do lobby na hora); e a
-    // cada 60s para presença. Aba oculta não busca.
+    // Um relógio só: sem conexão ou ocioso busca a cada 5s, que cabe dentro
+    // dos 10s da contagem (toda tela vê o passo); com a contagem correndo,
+    // busca a cada 1s; com o sino aberto, a cada 2s. Aba oculta não busca.
     let lastPoll = 0;
+    const advanceRunning = () => {
+      const endsAt = advanceEndsAtRef.current;
+      // Segura a busca curta um pouco depois do fim: é ela que fecha o passo.
+      return typeof endsAt === 'number' && endsAt > Date.now() - 5000;
+    };
     const poll = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       const now = Date.now();
-      const due = !connected ? 5000 : bellOpen.current ? 2000 : 60_000;
+      const due = advanceRunning() ? 1000 : bellOpen.current ? 2000 : 5000;
       if (now - lastPoll >= due) { lastPoll = now; void refresh(); }
-    }, 2000);
+    }, 1000);
     return () => {
       alive = false;
       connection.close();
@@ -350,6 +370,7 @@ export default function App() {
               me={null}
               busy={busy}
               pending={pending}
+              pendingType={pendingType}
               onJoin={join}
               onAct={act}
               onExit={leaveRoom}
@@ -362,6 +383,7 @@ export default function App() {
                   me={me}
                   busy={busy}
                   pending={pending}
+                  pendingType={pendingType}
                   onJoin={join}
                   onAct={act}
                   onExit={leaveRoom}

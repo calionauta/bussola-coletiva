@@ -49,7 +49,7 @@ export default function DivergenceModal({ session, me, onClose, onSubmit, pendin
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="modal modal-wide divergence-modal">
         <header className="modal-head">
-          <h2>⚡ Registrar Divergência Ativa (Objeção Real)</h2>
+          <h2>⚡ Registrar divergência</h2>
           <button type="button" className="btn-link" disabled={pending} onClick={onClose}>
             fechar
           </button>
@@ -90,7 +90,7 @@ export default function DivergenceModal({ session, me, onClose, onSubmit, pendin
         </div>
 
         <label className="field">
-          <span>3 · Indicador de Alarme (Canário na Mina)</span>
+          <span>3 · Indicador de alarme</span>
           <textarea
             rows={3}
             maxLength={600}
@@ -102,7 +102,8 @@ export default function DivergenceModal({ session, me, onClose, onSubmit, pendin
 
         <div className="two-col">
           <div className="field">
-            <span>4 · Guardião do Alerta</span>
+            <span>4 · Quem vai acompanhar este alerta?</span>
+            <p className="muted tiny">Você assume como padrão. Escolha outra pessoa só se ela concordar — a guarda pode mudar no Pacto.</p>
             <select value={guardianId} onChange={(event) => setGuardianId(event.target.value)}>
               {councilors.map((player) => (
                 <option key={player.id} value={player.id}>

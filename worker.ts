@@ -9,6 +9,7 @@ import type { CouncilSession, Declaration, SessionAction } from './src/types';
 import {
   applyAction as applyRule,
   evaluateBell,
+  evaluateStageAdvance,
   requiresHostBadge,
   pendingRequests,
   pruneRequests,
@@ -490,10 +491,11 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const denied = roomKeyError(request.headers, session);
     if (denied) return json({ error: denied }, 403);
     // Só grava se o sino mudou; senão é só leitura (sem corrida, sem escrita).
-    if (evaluateBell(session, now())) {
+    if (evaluateBell(session, now()) || evaluateStageAdvance(session, now())) {
       const applied = await mutateRoom(env, code, (loaded) => {
-        const changed = evaluateBell(loaded.session, now());
-        return changed;
+        const changedBell = evaluateBell(loaded.session, now());
+        const changedAdvance = evaluateStageAdvance(loaded.session, now());
+        return changedBell || changedAdvance;
       });
       if (applied) session.cards = applied.row.session.cards; // mantém objeto atual
       // serializa a partir da versão gravada quando houve mudança
@@ -572,6 +574,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       const rotated = s.hostId !== previousHost;
       if (rotated) s.hostKey = newSecret();
       evaluateBell(s, now());
+      evaluateStageAdvance(s, now());
       return { denied: false as const, rotated, hostKey: s.hostKey };
     });
     if (!result) return json({ error: 'Sala ocupada agora. Tente de novo.' }, 409);

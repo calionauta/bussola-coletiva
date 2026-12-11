@@ -33,21 +33,73 @@ export function roomAIChoice(session: CouncilSession, providers: AIProvider[], d
   return def;
 }
 
+/** Quem ainda falta para o sinal de “estou pronto” fechar. Serve ao sino e ao rodapé. */
+export function councilorsReady(session: CouncilSession) {
+  const councilors = session.players.filter((p) => p.role === 'councilor');
+  const waiting = councilors.filter((p) => !p.ready).map((p) => p.name);
+  return {
+    total: councilors.length,
+    ready: councilors.length - waiting.length,
+    allReady: councilors.length > 0 && waiting.length === 0,
+    waiting,
+  };
+}
+
+/**
+ * O motivo que trava entrar no Conselho pelo rodapé do lobby, ou null quando
+ * pode. Mesmo sinal do sino: todos os conselheiros ativos prontos.
+ */
+export function councilGate(session: CouncilSession): string | null {
+  if (session.isSealed) return null;
+  const ready = councilorsReady(session);
+  if (ready.total === 0) return ERR.noCouncilors;
+  return ready.allReady ? null : ERR.councilNotReady;
+}
+
 /** Precisa de sino? Todos os conselheiros ativos prontos abre a contagem de 10s. */
 export function evaluateBell(session: CouncilSession, nowMs: number): boolean {
-  const councilors = session.players.filter((p) => p.role === 'councilor');
-  const allReady = councilors.length > 0 && councilors.every((p) => p.ready);
+  const allReady = councilorsReady(session).allReady;
   let changed = false;
+  // Alguém desmarcou “estou pronto”: a contagem de entrar cai. É uma só, então
+  // some da tela de todo mundo.
+  if (session.stage === 'lobby' && !session.isSealed && !allReady && session.bellEndsAt) {
+    session.bellEndsAt = null;
+    changed = true;
+  }
   if (!session.isSealed && !session.bellEndsAt && allReady) {
     session.bellEndsAt = nowMs + LIMITS.bellCountdownMs;
     changed = true;
   }
   if (!session.isSealed && session.bellEndsAt && nowMs >= session.bellEndsAt) {
-    session.isSealed = true;
-    if (session.stage === 'lobby') session.stage = 'council';
+    // A contagem terminou: some da tela e a mesa entra no Conselho, selada.
+    session.bellEndsAt = null;
+    goToStage(session, 'council');
     changed = true;
   }
   return changed;
+}
+
+/** Limpa a contagem de avanço pendente: selar ou mover já cancela a proposta. */
+export function clearStageAdvance(session: CouncilSession) {
+  session.stageAdvanceEndsAt = null;
+  session.stageAdvanceById = null;
+  session.stageAdvanceByName = null;
+}
+
+/** Fim da contagem de avanço: a mesa anda um passo só, nunca salta etapa. */
+export function evaluateStageAdvance(session: CouncilSession, nowMs: number): boolean {
+  const endsAt = session.stageAdvanceEndsAt;
+  if (!endsAt || nowMs < endsAt) return false;
+  const next = STAGES[STAGES.indexOf(session.stage) + 1];
+  clearStageAdvance(session);
+  if (next) goToStage(session, next);
+  return true;
+}
+
+/** Muda a etapa: entrar no Conselho sela a sala. */
+function goToStage(session: CouncilSession, next: Stage) {
+  session.stage = next;
+  if (next === 'council') session.isSealed = true;
 }
 
 export function pendingRequests(session: CouncilSession) {
@@ -76,9 +128,9 @@ export function requiresHostBadge(session: CouncilSession, action: SessionAction
   // Entrada de gente nova na sala também.
   if (action.type === 'approveRequest' || action.type === 'denyRequest') return true;
   if (action.type === 'setStage') {
-    // Voltar etapa é de quem conduz. Avançar, qualquer pessoa — mas o
-    // servidor só aceita um passo por vez e só com as portas seladas.
-    return STAGES.indexOf(action.stage) < STAGES.indexOf(session.stage);
+    // Mover etapa já — voltar ou avançar — é de quem conduz: o crachá é a
+    // prova no HTTP. As outras pessoas usam proposeStageAdvance (contagem).
+    return STAGES.indexOf(action.stage) !== STAGES.indexOf(session.stage);
   }
   return false;
 }
@@ -101,6 +153,30 @@ export function applyAction(session: CouncilSession, action: SessionAction, ctx:
       if (session.isSealed || session.extensionUsed || !session.bellEndsAt) return { applied: session };
       session.bellEndsAt += LIMITS.bellExtensionMs;
       session.extensionUsed = true;
+      return { applied: session };
+    }
+    case 'proposeStageAdvance': {
+      const player = session.players.find((p) => p.id === action.playerId);
+      if (!player || session.stageAdvanceEndsAt) return { applied: session };
+      if (STAGES.indexOf(session.stage) >= STAGES.length - 1) return { applied: session };
+      // No lobby aberto, entrar no Conselho é uma contagem só: a do sino. Propor
+      // aqui liga essa contagem se ela ainda não está a correr.
+      if (session.stage === 'lobby' && !session.isSealed) {
+        const gate = councilGate(session);
+        if (gate) return { applied: session, rejected: gate };
+        if (!session.bellEndsAt) session.bellEndsAt = ctx.now() + LIMITS.bellCountdownMs;
+        return { applied: session };
+      }
+      if (!session.isSealed) return { applied: session };
+      // Nas etapas seguintes a contagem é a do avanço: um passo por vez.
+      session.stageAdvanceEndsAt = ctx.now() + LIMITS.stageAdvanceMs;
+      session.stageAdvanceById = player.id;
+      session.stageAdvanceByName = player.name;
+      return { applied: session };
+    }
+    case 'cancelStageAdvance': {
+      if (!session.players.some((p) => p.id === action.playerId)) return { applied: session };
+      clearStageAdvance(session);
       return { applied: session };
     }
     case 'setTheme': {
@@ -175,6 +251,7 @@ export function applyAction(session: CouncilSession, action: SessionAction, ctx:
       if (!author) return { applied: session };
       // Uma cabine por pessoa: o relato é único na sessão.
       if (session.stories.some((s) => s.authorId === author.id)) return { applied: session };
+      author.storyPassed = false;
       session.stories.push({
         ...story,
         blindDraft: text,
@@ -182,6 +259,21 @@ export function applyAction(session: CouncilSession, action: SessionAction, ctx:
         mirrored: null,
         revealed: false,
       });
+      return { applied: session };
+    }
+    case 'updateStory': {
+      const story = session.stories.find((s) => s.id === action.storyId);
+      if (!story || story.authorId !== action.playerId || story.revealed) return { applied: session };
+      const text = action.text.trim().slice(0, LIMITS.storyText);
+      if (!text) return { applied: session };
+      story.blindDraft = text;
+      story.mirrored = null;
+      return { applied: session };
+    }
+    case 'setStoryPass': {
+      const player = session.players.find((p) => p.id === action.playerId);
+      if (!player) return { applied: session };
+      player.storyPassed = action.passed;
       return { applied: session };
     }
     case 'updateMirror': {
@@ -305,21 +397,29 @@ export function applyAction(session: CouncilSession, action: SessionAction, ctx:
       const goingBack = target < current;
       // Só o facilitador volta uma etapa, para corrigir um erro.
       if (goingBack && action.playerId !== session.hostId) return { applied: session };
-      if (!goingBack && !session.isSealed) return { applied: session };
-      session.stage = action.stage;
-      if (action.stage === 'declaration') session.isSealed = true;
+      if (!goingBack) {
+        // Do lobby aberto só se entra no Conselho, e entrar sela a sala.
+        const enteringCouncil = session.stage === 'lobby' && action.stage === 'council';
+        if (!session.isSealed && !enteringCouncil) return { applied: session };
+        // Avançar já é só de quem conduz. As outras pessoas propõem a contagem.
+        if (action.playerId !== session.hostId) return { applied: session };
+        // Pelo rodapé do lobby, entrar exige o mesmo sinal do sino. Selar pelo
+        // botão de selar continua sendo a saída de quem conduz.
+        if (!session.isSealed && enteringCouncil) {
+          const gate = councilGate(session);
+          if (gate) return { applied: session, rejected: gate };
+        }
+      }
+      clearStageAdvance(session);
+      goToStage(session, action.stage);
       return { applied: session };
     }
     case 'seal': {
-      if (session.bellEndsAt) {
-        // Contagem aberta: selar agora fecha na hora, sem esperar o próximo pedido.
-        session.bellEndsAt = ctx.now();
-        session.isSealed = true;
-        if (session.stage === 'lobby') session.stage = 'council';
-      } else {
-        session.isSealed = true;
-        if (session.stage === 'lobby') session.stage = 'council';
-      }
+      // Selar agora fecha na hora, mesmo com a contagem aberta.
+      session.bellEndsAt = null;
+      clearStageAdvance(session);
+      if (session.stage === 'lobby') goToStage(session, 'council');
+      else session.isSealed = true;
       return { applied: session };
     }
     default:
