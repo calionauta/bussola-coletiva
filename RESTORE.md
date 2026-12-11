@@ -31,6 +31,30 @@ local: `data/backups/<CODIGO>/`). Não há rota pública de importação.
   `REST1`, subiu no servidor e respondeu no GET. Depois foi apagado.
 - Contagens voltaram: preview 6 salas, produção 8 salas.
 
+## Acesso que falta para provar no R2 real (2026-12-11)
+
+Sem credencial Cloudflare utilizável nesta conversa (nenhuma env
+`CLOUDFLARE*`/`CF_*`, wrangler sem login), o R2 real dos Sites não pôde
+ser lido. Em produção, `r2Bytes: 0` e `r2ClassA: 22` no mês (inspect do
+site): houve escrita de backup, mas não é possível listar/conferir os
+objetos daqui. Também não existe no disco local nenhum estado do
+wrangler (`bussola-local-files` só existe na config de emulação).
+
+Um passo para obter o acesso (na sua máquina, com a conta Cloudflare
+do site):
+
+```bash
+npx wrangler login
+npx wrangler r2 object get <bucket>/backups/<CODIGO>/<data>.json --file /tmp/restore.json
+npx wrangler d1 execute <DB> --remote --command "SELECT code, updated_at FROM rooms WHERE code='<CODIGO>'"
+```
+
+Com `wrangler login` feito, restaurar para destino isolado é: baixar o
+objeto, conferir o JSON (código, tema, jogadores, cartas) e gravar numa
+sala/D1 de teste — nunca por cima de produção. Sem o login, a prova
+fica no backup local acessível (`data/backups/<CODIGO>/`), que é o
+mesmo formato de objeto que o worker escreve no R2.
+
 ## Cuidados
 
 - Nunca restaure por cima de uma sala ativa sem conferir antes.
