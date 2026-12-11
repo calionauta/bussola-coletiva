@@ -5,6 +5,7 @@ import type { CouncilSession, Player, SessionAction } from '../types';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import DivergenceCard from './DivergenceCard';
 import DivergenceModal from './DivergenceModal';
+import StageFooter from './StageFooter';
 
 interface Props {
   session: CouncilSession;
@@ -55,7 +56,7 @@ export default function DynamicBoardsView({ session, me, onAct, pending, pending
           </p>
         </div>
         <button type="button" className="btn btn-warn btn-solene" disabled={pending} onClick={() => setModalOpen(true)}>
-          ⚡ Registrar Divergência Ativa (Objeção Real)
+          ⚡ Registrar divergência — registre cedo, aqui nas preocupações
         </button>
       </section>
 
@@ -132,7 +133,7 @@ export default function DynamicBoardsView({ session, me, onAct, pending, pending
           <span className="count-badge count-warn">{session.activeDivergences.length}</span>
         </header>
         <p className="muted">
-          Objeções reais registradas. Elas sobrevivem ao consenso e passam para o Pacto com guardião e canário.
+          Objeções reais registradas. Elas sobrevivem ao consenso e passam para o Pacto com guardião e indicador de alarme.
         </p>
         {session.activeDivergences.length === 0 ? (
           <p className="muted tiny">Nenhuma objeção registrada. Silêncio unânime costuma ser consenso cosmético.</p>
@@ -158,19 +159,17 @@ export default function DynamicBoardsView({ session, me, onAct, pending, pending
         )}
       </section>
 
-      <div className="stage-footer">
-        <p className="muted">
-          {session.activeDivergences.length} divergência(s) mantida(s) seguirão para a Parte B do pacto.
-        </p>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={pending}
-          onClick={() => void onAct({ type: 'setStage', stage: 'stories', playerId: me.id })}
-        >
-          {pending && pendingType === 'setStage' ? '⏳ Enviando…' : 'Seguir para as Histórias →'}
-        </button>
-      </div>
+      <StageFooter
+        note={`${session.activeDivergences.length} divergência(s) mantida(s) seguirão para a Parte B do pacto. Avançar abre uma contagem de 10s para a mesa — qualquer pessoa pode clicar em “Esperar mais”.`}
+        nextStage="stories"
+        nextLabel="Seguir para as Histórias"
+        meId={me.id}
+        isHost={me.id === session.hostId}
+        advancePending={pending && pendingType === 'setStage'}
+        proposePending={pending && pendingType === 'proposeStageAdvance'}
+        advanceInProgress={Boolean(session.stageAdvanceEndsAt)}
+        onAct={onAct}
+      />
 
       {removeCard && (
         <ConfirmDeleteModal

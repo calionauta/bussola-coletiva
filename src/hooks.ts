@@ -1,23 +1,21 @@
 import { useEffect, useState } from 'react';
 import { clearDraft, readDraft, writeDraft } from './drafts';
 
-/** Segundos que faltam para o sino fechar. Zero quando não há contagem. */
-export function useBellCountdown(bellEndsAt: number | null): number {
+/** Segundos que faltam para um prazo (sino ou avanço). Zero quando não há contagem. */
+export function useCountdown(endsAt: number | null | undefined): number {
   const [remaining, setRemaining] = useState(0);
   useEffect(() => {
-    if (!bellEndsAt) {
+    if (!endsAt) {
       setRemaining(0);
       return;
     }
-    const tick = () => setRemaining(Math.max(0, Math.ceil((bellEndsAt - Date.now()) / 1000)));
+    const tick = () => setRemaining(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
     tick();
     const timer = window.setInterval(tick, 500);
     return () => window.clearInterval(timer);
-  }, [bellEndsAt]);
+  }, [endsAt]);
   return remaining;
 }
-
-
 
 /** Texto de formulário que sobrevive a recarregar a mesma aba. */
 export function useDraft(code: string, field: string) {

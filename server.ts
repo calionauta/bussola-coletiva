@@ -6,6 +6,7 @@ import type { CouncilSession, Declaration, SessionAction } from './src/types';
 import {
   applyAction as applyRule,
   evaluateBell,
+  evaluateStageAdvance,
   requiresHostBadge,
   pendingRequests,
   pruneRequests,
@@ -230,7 +231,9 @@ function newSession(theme: string): CouncilSession {
 /** Rule of the bell: all active councilors ready -> 10s countdown -> sealed doors. */
 
 function evaluateRoom(session: CouncilSession) {
-  if (evaluateBell(session, now())) saveRoom(session);
+  const changedBell = evaluateBell(session, now());
+  const changedAdvance = evaluateStageAdvance(session, now());
+  if (changedBell || changedAdvance) saveRoom(session);
 }
 
 function findRoom(codeParam: string): CouncilSession | undefined {

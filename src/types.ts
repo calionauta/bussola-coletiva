@@ -9,6 +9,8 @@ export interface Player {
   avatar: string;
   role: PlayerRole;
   ready: boolean;
+  /** Na etapa Histórias: quem marcou “prefiro passar” respondeu sem escrever relato. */
+  storyPassed?: boolean;
 }
 
 /** Ator não-humano / restrição material (ANT: Latour). */
@@ -127,6 +129,10 @@ export interface CouncilSession {
   route: ExperimentalRoute;
   isSealed: boolean;
   bellEndsAt: number | null;
+  /** Avanço de etapa proposto: quando chegar a hora, a mesa avança sozinha. */
+  stageAdvanceEndsAt?: number | null;
+  stageAdvanceById?: string | null;
+  stageAdvanceByName?: string | null;
   extensionUsed: boolean;
   declaration: Declaration | null;
   /** Facilitador: a primeira pessoa que entra na sala. Só ele volta uma etapa. */
@@ -156,6 +162,8 @@ export type SessionAction =
       patch: Partial<Pick<Player, 'name' | 'avatar' | 'role' | 'ready'>>;
     }
   | { type: 'requestExtension'; playerId: string }
+  | { type: 'proposeStageAdvance'; playerId: string }
+  | { type: 'cancelStageAdvance'; playerId: string }
   | { type: 'setTheme'; theme: string }
   | { type: 'addActor'; actor: MaterialActor }
   | { type: 'removeActor'; actorId: string; playerId: string }
@@ -171,6 +179,8 @@ export type SessionAction =
     }
   | { type: 'setDivergenceContingency'; divergenceId: string; contingency: string }
   | { type: 'addStory'; story: Story }
+  | { type: 'updateStory'; storyId: string; playerId: string; text: string }
+  | { type: 'setStoryPass'; playerId: string; passed: boolean }
   | { type: 'updateMirror'; storyId: string; mirrored: string }
   | { type: 'revealStory'; storyId: string; playerId: string }
   | { type: 'addSeal'; seal: WitnessSeal }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useDraft } from '../hooks';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
+import StageFooter from './StageFooter';
 import type { CouncilSession, Player, SessionAction } from '../types';
 
 interface Props {
@@ -124,20 +125,17 @@ export default function RumsView({ session, me, onAct, pending, pendingType }: P
         />
       )}
 
-      <div className="stage-footer">
-        <p className="muted">
-          {session.activeDivergences.length} divergência(s) mantida(s) e {session.rums.length} rumo(s) seguem para o
-          pacto.
-        </p>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={pending}
-          onClick={() => void onAct({ type: 'setStage', stage: 'pact', playerId: me.id })}
-        >
-          {pending && pendingType === 'setStage' ? '⏳ Enviando…' : 'Seguir para o Pacto →'}
-        </button>
-      </div>
+      <StageFooter
+        note={`${session.activeDivergences.length} divergência(s) mantida(s) e ${session.rums.length} rumo(s) seguem para o pacto.`}
+        nextStage="pact"
+        nextLabel="Seguir para o Pacto"
+        meId={me.id}
+        isHost={me.id === session.hostId}
+        advancePending={pending && pendingType === 'setStage'}
+        proposePending={pending && pendingType === 'proposeStageAdvance'}
+        advanceInProgress={Boolean(session.stageAdvanceEndsAt)}
+        onAct={onAct}
+      />
     </div>
   );
 }

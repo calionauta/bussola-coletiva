@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { aiDefault, APP_VERSION, makeRoomCode, parseProviders } from '../src/shared';
-import { applyAction, buildFullRecord, evaluateBell, requiresHostBadge, type RuleContext } from '../src/rules';
+import {
+  applyAction,
+  buildFullRecord,
+  councilGate,
+  evaluateBell,
+  evaluateStageAdvance,
+  requiresHostBadge,
+  type RuleContext,
+} from '../src/rules';
 import type { CouncilSession } from '../src/types';
 
 function ctx(over: Partial<RuleContext> = {}): RuleContext {
@@ -114,10 +122,11 @@ describe('provedores e código da sala', () => {
 });
 
 describe('etapas', () => {
-  it('voltar etapa pede o crachá; avançar, não', () => {
+  it('mover etapa já pede o crachá; propor a contagem, não', () => {
     const s = baseSession({ stage: 'council', isSealed: true });
     expect(requiresHostBadge(s, { type: 'setStage', stage: 'lobby', playerId: 'host' })).toBe(true);
-    expect(requiresHostBadge(s, { type: 'setStage', stage: 'stories', playerId: 'guest' })).toBe(false);
+    expect(requiresHostBadge(s, { type: 'setStage', stage: 'stories', playerId: 'guest' })).toBe(true);
+    expect(requiresHostBadge(s, { type: 'proposeStageAdvance', playerId: 'guest' })).toBe(false);
   });
 });
 
@@ -184,3 +193,176 @@ describe('ata completa', () => {
 });
 
 describe('versão ativa', () => { it('tem valor no health', () => { expect(APP_VERSION.length).toBeGreaterThan(0); }); });
+
+describe('avanço proposto', () => {
+  const sealed = () => baseSession({ stage: 'council', isSealed: true });
+
+  it('qualquer pessoa propõe a contagem de 10s', () => {
+    const s = sealed();
+    const r = applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx({ now: () => 1_000 }));
+    expect(r.rejected).toBeUndefined();
+    expect(s.stageAdvanceEndsAt).toBe(11_000);
+    expect(s.stageAdvanceByName).toBe('Guest');
+  });
+
+  it('no fim da contagem, avança um passo só', () => {
+    const s = sealed();
+    applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx({ now: () => 1_000 }));
+    expect(evaluateStageAdvance(s, 10_999)).toBe(false);
+    expect(s.stage).toBe('council');
+    expect(evaluateStageAdvance(s, 11_000)).toBe(true);
+    expect(s.stage).toBe('stories');
+    expect(s.stageAdvanceEndsAt).toBeNull();
+  });
+
+  it('qualquer pessoa pode cancelar com “Esperar mais”', () => {
+    const s = sealed();
+    applyAction(s, { type: 'proposeStageAdvance', playerId: 'host' }, ctx({ now: () => 1_000 }));
+    applyAction(s, { type: 'cancelStageAdvance', playerId: 'guest' }, ctx());
+    expect(s.stageAdvanceEndsAt).toBeNull();
+    expect(evaluateStageAdvance(s, 99_000)).toBe(false);
+    expect(s.stage).toBe('council');
+  });
+
+  it('avançar já (setStage) é só de quem conduz', () => {
+    const s = sealed();
+    // O crachá é exigido de quem tenta mover já; a regra da mesa só aceita quem conduz.
+    expect(requiresHostBadge(s, { type: 'setStage', stage: 'stories', playerId: 'guest' })).toBe(true);
+    expect(requiresHostBadge(s, { type: 'setStage', stage: 'stories', playerId: 'host' })).toBe(true);
+    const r = applyAction(s, { type: 'setStage', stage: 'stories', playerId: 'guest' }, ctx());
+    expect(s.stage).toBe('council');
+    expect(r.applied.stage).toBe('council');
+    void r;
+  });
+
+  it('quem conduz avança já', () => {
+    const s = sealed();
+    applyAction(s, { type: 'setStage', stage: 'stories', playerId: 'host' }, ctx());
+    expect(s.stage).toBe('stories');
+  });
+
+  it('sem selar, ninguém propõe nem avança', () => {
+    const s = baseSession({ stage: 'council', isSealed: false });
+    applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx());
+    expect(s.stageAdvanceEndsAt ?? null).toBeNull();
+    applyAction(s, { type: 'setStage', stage: 'stories', playerId: 'host' }, ctx());
+    expect(s.stage).toBe('council');
+  });
+
+  it('no lobby aberto, propor entrar usa a mesma contagem do sino', () => {
+    const s = baseSession();
+    const r = applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx({ now: () => 1_000 }));
+    expect(r.rejected).toBeUndefined();
+    // Uma contagem só: o relógio do sino, sem segunda contagem do rodapé.
+    expect(s.bellEndsAt).toBe(11_000);
+    expect(s.stageAdvanceEndsAt ?? null).toBeNull();
+    expect(evaluateBell(s, 10_999)).toBe(false);
+    expect(evaluateBell(s, 11_000)).toBe(true);
+    expect(s.stage).toBe('council');
+    expect(s.isSealed).toBe(true);
+  });
+
+  it('propor de novo no lobby não empurra a contagem', () => {
+    const s = baseSession();
+    applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx({ now: () => 1_000 }));
+    applyAction(s, { type: 'proposeStageAdvance', playerId: 'host' }, ctx({ now: () => 4_000 }));
+    expect(s.bellEndsAt).toBe(11_000);
+    expect(s.stageAdvanceEndsAt ?? null).toBeNull();
+  });
+
+  it('quem desmarca “estou pronto” derruba a contagem do sino', () => {
+    const s = baseSession();
+    applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx({ now: () => 1_000 }));
+    s.players[1].ready = false;
+    expect(evaluateBell(s, 2_000)).toBe(true);
+    expect(s.bellEndsAt).toBeNull();
+    expect(evaluateBell(s, 99_000)).toBe(false);
+    expect(s.stage).toBe('lobby');
+    expect(s.isSealed).toBe(false);
+  });
+
+  it('quem conduz entra no Conselho na hora, pelo lobby aberto', () => {
+    const s = baseSession();
+    expect(requiresHostBadge(s, { type: 'setStage', stage: 'council', playerId: 'host' })).toBe(true);
+    applyAction(s, { type: 'setStage', stage: 'council', playerId: 'host' }, ctx());
+    expect(s.stage).toBe('council');
+    expect(s.isSealed).toBe(true);
+    // quem não conduz não entra já;
+    const outra = baseSession();
+    applyAction(outra, { type: 'setStage', stage: 'council', playerId: 'guest' }, ctx());
+    expect(outra.stage).toBe('lobby');
+  });
+
+  it('entrar no Conselho espera o mesmo sinal do sino: todos prontos', () => {
+    const s = baseSession({
+      players: [
+        { id: 'host', name: 'Host', avatar: '🦊', role: 'councilor', ready: true },
+        { id: 'guest', name: 'Guest', avatar: '🐢', role: 'councilor', ready: false },
+      ],
+    });
+    expect(councilGate(s)).toMatch(/estou pronto/);
+    const r = applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx({ now: () => 1_000 }));
+    expect(r.rejected).toMatch(/estou pronto/);
+    expect(s.stageAdvanceEndsAt ?? null).toBeNull();
+    // Nem quem conduz entra já pelo rodapé enquanto falta alguém.
+    const já = applyAction(s, { type: 'setStage', stage: 'council', playerId: 'host' }, ctx());
+    expect(já.rejected).toMatch(/estou pronto/);
+    expect(s.stage).toBe('lobby');
+    expect(s.isSealed).toBe(false);
+  });
+
+  it('sem conselheiro ativo, o rodapé explica e quem conduz ainda sela', () => {
+    const s = baseSession({
+      players: [{ id: 'listener', name: 'Ouvinte', avatar: '👁️', role: 'listener', ready: true }],
+    });
+    expect(councilGate(s)).toMatch(/não há conselheiro ativo/);
+    applyAction(s, { type: 'seal' }, ctx({ now: () => 2_000 }));
+    expect(s.stage).toBe('council');
+    expect(s.isSealed).toBe(true);
+  });
+
+  it('se alguém desmarca “estou pronto”, a contagem de entrar cai', () => {
+    const s = baseSession();
+    applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx({ now: () => 1_000 }));
+    expect(s.bellEndsAt).toBe(11_000);
+    expect(s.stageAdvanceEndsAt ?? null).toBeNull();
+    s.players[1].ready = false;
+    expect(evaluateBell(s, 2_000)).toBe(true);
+    expect(s.bellEndsAt).toBeNull();
+    expect(s.stageAdvanceEndsAt ?? null).toBeNull();
+    expect(evaluateStageAdvance(s, 99_000)).toBe(false);
+    expect(s.stage).toBe('lobby');
+  });
+
+  it('selar pelo sino cancela a proposta de entrar, sem avanço duplo', () => {
+    const s = baseSession();
+    applyAction(s, { type: 'proposeStageAdvance', playerId: 'guest' }, ctx({ now: () => 1_000 }));
+    applyAction(s, { type: 'seal' }, ctx({ now: () => 2_000 }));
+    expect(s.stage).toBe('council');
+    expect(s.isSealed).toBe(true);
+    expect(s.stageAdvanceEndsAt).toBeNull();
+    expect(evaluateStageAdvance(s, 99_000)).toBe(false);
+    expect(s.stage).toBe('council');
+  });
+});
+
+describe('histórias: editar e passar', () => {
+  it('só o autor edita o próprio relato, e só antes de revelar', () => {
+    const s = baseSession({
+      stories: [{ id: 'st1', authorId: 'guest', authorName: 'Guest', blindDraft: 'antes', mirrored: 'x', revealed: false }],
+    });
+    applyAction(s, { type: 'updateStory', storyId: 'st1', playerId: 'host', text: 'depois' }, ctx());
+    expect(s.stories[0].blindDraft).toBe('antes');
+    applyAction(s, { type: 'updateStory', storyId: 'st1', playerId: 'guest', text: 'depois' }, ctx());
+    expect(s.stories[0].blindDraft).toBe('depois');
+    expect(s.stories[0].mirrored).toBeNull();
+  });
+
+  it('“prefiro passar” marca e desmarca a resposta', () => {
+    const s = baseSession();
+    applyAction(s, { type: 'setStoryPass', playerId: 'guest', passed: true }, ctx());
+    expect(s.players.find((p) => p.id === 'guest')?.storyPassed).toBe(true);
+    applyAction(s, { type: 'setStoryPass', playerId: 'guest', passed: false }, ctx());
+    expect(s.players.find((p) => p.id === 'guest')?.storyPassed).toBe(false);
+  });
+});

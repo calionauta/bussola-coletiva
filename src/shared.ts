@@ -18,6 +18,7 @@ export const LIMITS = {
   shortText: 600,
   bellCountdownMs: 10_000,
   bellExtensionMs: 45_000,
+  stageAdvanceMs: 10_000,
   hostAbsentMs: 90_000,
   keyWindowMs: 10 * 60_000,
   keyMaxFails: 20,
@@ -34,6 +35,9 @@ export const ERR = {
   tooManyTries: 'Muitas tentativas. Espere alguns minutos.',
   nameNeeded: 'Informe seu nome ou apelido.',
   themeClosed: 'O tema fechou quando as portas selaram. Não dá mais para mudar.',
+  councilNotReady:
+    'Entrar no Conselho usa o mesmo sinal do sino: todos os conselheiros ativos precisam marcar “estou pronto”.',
+  noCouncilors: 'Nesta mesa não há conselheiro ativo. Quem conduz pode selar as portas agora.',
 } as const;
 
 export const DEFAULT_AI_BASE_URL = 'https://api.openai.com/v1';
@@ -182,6 +186,9 @@ export function emptySessionFields() {
     route: { action: '', context: '', trigger: '', subsistence: false, fuel: false, equipment: false },
     isSealed: false,
     bellEndsAt: null,
+    stageAdvanceEndsAt: null,
+    stageAdvanceById: null,
+    stageAdvanceByName: null,
     extensionUsed: false,
     declaration: null,
     hostId: null,
