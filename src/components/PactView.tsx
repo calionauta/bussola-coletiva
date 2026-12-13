@@ -176,17 +176,9 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
               {session.activeDivergences.map((d) => (
                 <DivergenceCard key={d.id} divergence={d} icon="🚨" showGuardian={false}>
                   <div className="two-col">
-                    <div className="field">
+                    <label className="field">
                       <span>Guardião do Alerta</span>
-                      <p className="guardian-now">
-                        {(() => {
-                          const current =
-                            d.guardianName || session.players.find((p) => p.id === d.guardianId)?.name || '';
-                          return current ? `👤 ${current}` : 'ainda sem guardião';
-                        })()}
-                      </p>
                       <select
-                        aria-label="Trocar quem acompanha este alerta"
                         value={d.guardianId ?? ''}
                         disabled={pending}
                         onChange={(event) => {
@@ -209,7 +201,7 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
                           <option value={d.guardianId}>{d.guardianName || d.guardianId}</option>
                         )}
                       </select>
-                    </div>
+                    </label>
                     <label className="field">
                       <span>Ação de Contingência / Mandato de Pausa</span>
                       <input

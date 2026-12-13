@@ -82,7 +82,8 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
     try {
       const result = await api.mirror(session.code, myStory.id);
       setMirrorPreview(result.mirrored);
-      setMirrorNote(result.note);
+      // Sem provedor, a nota repetiria o aviso do topo: só a queda de provedor precisa de explicação.
+      setMirrorNote(result.source === 'local' && !result.fallbackFrom ? null : result.note);
       onRefresh();
     } catch (error) {
       setMirrorError(error instanceof Error ? error.message : 'O espelho falhou.');
@@ -119,7 +120,7 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
           <p className="eyebrow">Deep Canvassing · Cabine Hermética · Ecoautoria</p>
           <h1>Histórias de Vida &amp; Testemunhas Externas</h1>
           <p className="muted">
-            Cada conselheiro escreve em sigilo, sobre o tema da sala. O Espelho Empático lapida o relato antes da revelação. Só depois de revelar o autor é que as outras pessoas podem depositar selos — ninguém revela por outra pessoa, e ninguém é obrigado a escrever: “prefiro passar” também é resposta.
+            Cada conselheiro escreve em sigilo, sobre o tema da sala. Só depois de revelar o autor é que as outras pessoas podem depositar selos — ninguém revela por outra pessoa, e ninguém é obrigado a escrever: “prefiro passar” também é resposta.
           </p>
         </div>
         <span className="pill">
@@ -129,7 +130,7 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
 
       {aiProvidersCount === 0 && (
         <p className="banner banner-warn">
-          Você está no modo local: o Espelho organiza o texto sem modelo de IA. Para usar um modelo, ele precisa ser configurado no servidor do site.
+          Modo local: sem modelo de IA, seu texto não muda e o Espelho só mostra uma lista para você revisar.
         </p>
       )}
 
@@ -225,10 +226,10 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
               <div className="row-actions">
                 <button type="button" className="btn" disabled={pending || mirrorBusy || editing} onClick={polish}>
                   {mirrorBusy
-                    ? 'Lapidando…'
+                    ? 'Revisando…'
                     : session.aiInUse && session.aiInUse !== 'local'
                       ? '🪞 Lapidar com Espelho Empático'
-                      : '🪞 Revisar meu relato (modo local: não muda o texto)'}
+                      : '🪞 Revisar com o Espelho'}
                 </button>
                 {!editing && (
                   <button type="button" className="btn" disabled={pending} onClick={startEdit}>

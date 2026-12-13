@@ -21,25 +21,6 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
   const current = declaration ?? session.declaration;
   const people = session.people ?? [];
   const revealedStories = session.stories.filter((story) => story.revealed);
-  const totalItems =
-    session.materialActors.length +
-    people.length +
-    session.cards.length +
-    revealedStories.length +
-    session.seals.length +
-    session.rums.length +
-    session.bets.length +
-    session.activeDivergences.length;
-  const summary = [
-    { label: 'Forças materiais', value: session.materialActors.length },
-    { label: 'Pessoas e papéis', value: people.length },
-    { label: 'Cartas nos 4 quadros', value: session.cards.length },
-    { label: 'Histórias reveladas', value: `${revealedStories.length}/${session.stories.length}` },
-    { label: 'Selos recebidos', value: session.seals.length },
-    { label: 'Rumos', value: session.rums.length },
-    { label: 'Apostas', value: session.bets.length },
-    { label: 'Divergências mantidas', value: session.activeDivergences.length },
-  ];
 
   async function synthesize() {
     setBusy(true);
@@ -140,7 +121,7 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
 
       {aiProvidersCount === 0 && (
         <p className="banner banner-warn no-print">
-          Você está no modo local: a ata foi organizada sem modelo de IA. Para usar um modelo, ele precisa ser configurado no servidor do site.
+          Modo local: sem modelo de IA, a ata segue a estrutura da mesa, sem prosa.
         </p>
       )}
 
@@ -155,17 +136,17 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
       <section className="panel decl-summary no-print">
         <header className="panel-head">
           <h2>O que a mesa produziu</h2>
-          <span className="count-badge">{totalItems}</span>
         </header>
-        <p className="muted tiny">Tudo o que o grupo registrou aparece aqui e na ata completa.</p>
-        <div className="summary-grid">
-          {summary.map((item) => (
-            <div key={item.label} className="summary-tile">
-              <strong>{item.value}</strong>
-              <span>{item.label}</span>
-            </div>
-          ))}
-        </div>
+        <ul className="summary-counts">
+          <li><strong>{session.materialActors.length}</strong> forças</li>
+          <li><strong>{people.length}</strong> pessoas</li>
+          <li><strong>{session.cards.length}</strong> cartas</li>
+          <li><strong>{revealedStories.length}/{session.stories.length}</strong> histórias</li>
+          <li><strong>{session.seals.length}</strong> selos</li>
+          <li><strong>{session.rums.length}</strong> rumos</li>
+          <li><strong>{session.bets.length}</strong> apostas</li>
+          <li><strong>{session.activeDivergences.length}</strong> divergências</li>
+        </ul>
         <details className="summary-details">
           <summary>Ver o detalhe completo</summary>
           <div className="summary-sections">
@@ -185,19 +166,20 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
             </div>
             <div>
               <h4>🧩 Quadros do Conselho</h4>
-              {FRAMES.map((frame) => (
-                <div key={frame.key}>
-                  <p className="muted tiny">{frame.icon} {frame.title}</p>
-                  <ul>
-                    {session.cards.filter((card) => card.frame === frame.key).map((card) => (
-                      <li key={card.id}>{card.text} <span className="muted tiny">({card.authorName})</span></li>
-                    ))}
-                    {session.cards.filter((card) => card.frame === frame.key).length === 0 && (
-                      <li className="muted tiny">Nada registrado.</li>
-                    )}
-                  </ul>
-                </div>
-              ))}
+              {FRAMES.map((frame) => {
+                const cards = session.cards.filter((card) => card.frame === frame.key);
+                return (
+                  <div key={frame.key}>
+                    <p className="muted tiny">{frame.icon} {frame.title}</p>
+                    <ul>
+                      {cards.map((card) => (
+                        <li key={card.id}>{card.text} <span className="muted tiny">({card.authorName})</span></li>
+                      ))}
+                      {cards.length === 0 && <li className="muted tiny">Nada registrado.</li>}
+                    </ul>
+                  </div>
+                );
+              })}
             </div>
             <div>
               <h4>🗣️ Histórias reveladas e selos</h4>
@@ -294,11 +276,9 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
         </div>
       )}
 
-      {current && (
+      {current && current.source !== 'local' && (
         <p className="muted tiny ai-explain no-print">
-          {current.source === 'local'
-            ? 'Esta ata foi escrita localmente: segue exatamente a estrutura A/B da mesa, sem prosa sintetizada. Com um modelo configurado ela viria em prosa.'
-            : `Esta ata foi escrita por ${current.source}. O custo é por uso do provedor.`}
+          Esta ata foi escrita por {current.source}. O custo é por uso do provedor.
         </p>
       )}
 
