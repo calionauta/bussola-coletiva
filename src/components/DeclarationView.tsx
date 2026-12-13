@@ -21,6 +21,7 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
   const current = declaration ?? session.declaration;
   const people = session.people ?? [];
   const revealedStories = session.stories.filter((story) => story.revealed);
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
   async function synthesize() {
     setBusy(true);
@@ -138,14 +139,14 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
           <h2>O que a mesa produziu</h2>
         </header>
         <ul className="summary-counts">
-          <li><strong>{session.materialActors.length}</strong> forças</li>
-          <li><strong>{people.length}</strong> pessoas</li>
-          <li><strong>{session.cards.length}</strong> cartas</li>
-          <li><strong>{revealedStories.length}/{session.stories.length}</strong> histórias</li>
-          <li><strong>{session.seals.length}</strong> selos</li>
-          <li><strong>{session.rums.length}</strong> rumos</li>
-          <li><strong>{session.bets.length}</strong> apostas</li>
-          <li><strong>{session.activeDivergences.length}</strong> divergências</li>
+          <li><strong>{session.materialActors.length}</strong> {plural(session.materialActors.length, 'força', 'forças')}</li>
+          <li><strong>{people.length}</strong> {plural(people.length, 'pessoa', 'pessoas')}</li>
+          <li><strong>{session.cards.length}</strong> {plural(session.cards.length, 'carta', 'cartas')}</li>
+          <li><strong>{revealedStories.length}/{session.stories.length}</strong> {plural(session.stories.length, 'história', 'histórias')}</li>
+          <li><strong>{session.seals.length}</strong> {plural(session.seals.length, 'selo', 'selos')}</li>
+          <li><strong>{session.rums.length}</strong> {plural(session.rums.length, 'rumo', 'rumos')}</li>
+          <li><strong>{session.bets.length}</strong> {plural(session.bets.length, 'aposta', 'apostas')}</li>
+          <li><strong>{session.activeDivergences.length}</strong> {plural(session.activeDivergences.length, 'divergência', 'divergências')}</li>
         </ul>
         <details className="summary-details">
           <summary>Ver o detalhe completo</summary>

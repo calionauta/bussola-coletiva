@@ -25,6 +25,7 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState('');
   const [mirrorPreview, setMirrorPreview] = useState<string | null>(null);
+  const [mirrorSource, setMirrorSource] = useState<string | null>(null);
   const [mirrorNote, setMirrorNote] = useState<string | null>(null);
   const [mirrorError, setMirrorError] = useState<string | null>(null);
   const [sealType, setSealType] = useState<Record<string, string>>({});
@@ -82,8 +83,9 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
     try {
       const result = await api.mirror(session.code, myStory.id);
       setMirrorPreview(result.mirrored);
-      // Sem provedor, a nota repetiria o aviso do topo: só a queda de provedor precisa de explicação.
-      setMirrorNote(result.source === 'local' && !result.fallbackFrom ? null : result.note);
+      setMirrorSource(result.source);
+      // Só a queda do provedor precisa de explicação; o resto já aparece na tela.
+      setMirrorNote(result.fallbackFrom ? result.note : null);
       onRefresh();
     } catch (error) {
       setMirrorError(error instanceof Error ? error.message : 'O espelho falhou.');
@@ -256,7 +258,7 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
               {mirrorError && <p className="banner banner-error">{mirrorError}</p>}
               {mirrorPreview && (
                 <div className="mirror-preview">
-                  <p className="eyebrow">Versão lapidada</p>
+                  <p className="eyebrow">{mirrorSource === 'local' ? 'Texto sem mudanças' : 'Versão lapidada'}</p>
                   <p>{mirrorPreview}</p>
                   {mirrorPreview !== myStory.blindDraft && (
                     <p className="muted tiny">
