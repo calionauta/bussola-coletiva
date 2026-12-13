@@ -265,8 +265,8 @@ Espelho Empático é usado — não avisa nada.
 ### Desenho
 - Aviso curto e visível só onde a IA é chamada: em `StoriesView`, antes do
   botão do Espelho, quando `aiProviders.length === 0`:
-  “Você está no modo local: o Espelho organiza o texto sem modelo de IA.
-  Para usar um modelo, ele precisa ser configurado no servidor do site.”
+  “Modo local: sem modelo de IA, seu texto não muda e o Espelho só mostra
+  uma lista para você revisar.”
 - Mesmo aviso, adaptado, ao lado de “Sintetizar ata com IA” na Declaração
   (hoje a explicação só aparece **depois** de gerar).
 - Quem conduz vê o detalhe técnico (“0 provedores configurados”); quem só

@@ -23,7 +23,7 @@ Para garantir clareza conceitual e técnica para qualquer desenvolvedor ou agent
 - **Ecoautoria & Testemunhas Externas (Michael White)**: Técnica narrativa onde ouvintes não julgam, aconselham ou criticam. Eles atuam como "testemunhas" e depositam 4 tipos de selos de ressonância humana (*Palavra Marcante, Imagem/Metáfora, Ponto de Toque Pessoal e Transporte*).
 - **Rumos (Mapeamento de Brechas)**: Fase de pós-convergência que mapeia os caminhos que oferecem menor resistência no presente e o que já funcionou no passado, gerando desdobramentos viáveis sem forçar escolha precipitada.
 - **Rota Experimental & Linha de Suprimentos**: Verificação logística da base antes da partida. Audita se a base está segura em **Subsistência** (tempo/descanso), **Combustível** (motivação/propósito) e **Equipamento** (habilidades/ferramentas). Se a base estiver firme, define uma rota com **Ação Específica + Contexto + Gatilho Habitual**.
-- **Cabine Hermética**: Mecânica de jogo em que cada conselheiro trabalha em paralelo, em sigilo (*blind draft*), com o apoio do Espelho Empático de IA para remover hostilidades e lapidar o relato antes de revelá-lo à mesa.
+- **Cabine Hermética**: Mecânica de jogo em que cada conselheiro trabalha em paralelo, em sigilo (*blind draft*). Com modelo de IA configurado, o Espelho Empático lapida o relato antes da revelação; sem modelo, o texto fica como foi escrito e o Espelho só mostra uma lista de conferência.
 
 ---
 

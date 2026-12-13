@@ -668,7 +668,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
     const playerId = String(body.playerId || viewerId || '');
     const story = session.stories.find((s) => s.id === body.storyId);
     if (!story) return json({ error: 'Relato não encontrado.' }, 404);
-    if (story.authorId !== playerId) return json({ error: 'Só o autor pode lapidar o próprio relato.' }, 403);
+    if (story.authorId !== playerId) return json({ error: 'Só o autor pode revisar o próprio relato.' }, 403);
     if (story.revealed) return json({ error: 'Este relato já foi revelado à mesa.' }, 409);
     const prompt = mirrorPrompt(story.blindDraft);
     const choice = roomAIChoice(session, providers, def);
@@ -677,7 +677,7 @@ async function handleApi(request: Request, env: Env, url: URL): Promise<Response
       return json({
         mirrored: story.blindDraft,
         source: 'local',
-        note: 'Espelho local: sem modelo de IA configurado o relato é mantido como você escreveu.',
+        note: 'Espelho local: sem modelo de IA, o relato fica como você escreveu.',
       });
     }
     const result = await callProvider(provider, prompt, 700);

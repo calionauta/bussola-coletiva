@@ -568,7 +568,7 @@ async function start() {
     });
   });
 
-  /** Espelho Empático: lapida o relato antes da revelação à mesa. */
+  /** Espelho: com modelo de IA, reescreve o relato; sem modelo, devolve o texto como está. */
   app.post('/api/rooms/:code/mirror', async (req, res) => {
     const session = findRoom(req.params.code);
     if (!session) {
@@ -587,7 +587,7 @@ async function start() {
       return;
     }
     if (story.authorId !== playerId) {
-      res.status(403).json({ error: 'Só o autor pode lapidar o próprio relato.' });
+      res.status(403).json({ error: 'Só o autor pode revisar o próprio relato.' });
       return;
     }
     if (story.revealed) {
@@ -603,7 +603,7 @@ async function start() {
       res.json({
         mirrored: story.blindDraft,
         source: 'local',
-        note: 'Espelho local: sem modelo de IA configurado o relato é mantido como você escreveu.',
+        note: 'Espelho local: sem modelo de IA, o relato fica como você escreveu.',
       });
       return;
     }
