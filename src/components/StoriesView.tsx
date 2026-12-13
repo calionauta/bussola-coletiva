@@ -33,6 +33,8 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
   );
 
   const myStory = session.stories.find((story) => story.authorId === me.id);
+  // Selos que OUTRAS pessoas depositaram no meu relato (não os que eu dei).
+  const mySeals = myStory ? session.seals.filter((seal) => seal.storyId === myStory.id) : [];
   const others = session.stories.filter((story) => story.authorId !== me.id);
   const revealedCount = session.stories.filter((story) => story.revealed).length;
   const councilors = session.players.filter((p) => p.role === 'councilor');
@@ -191,6 +193,31 @@ export default function StoriesView({ session, me, onAct, pending, pendingType, 
             </>
           ) : (
             <p className="story-text">{myStory.mirrored && myStory.revealed ? myStory.mirrored : myStory.blindDraft}</p>
+          )}
+
+          {myStory.revealed && (
+            <div className="received-seals">
+              <h3>Selos que você recebeu ({mySeals.length})</h3>
+              {mySeals.length === 0 ? (
+                <p className="muted tiny">Nenhum selo ainda. Depois de revelar, a mesa pode depositar.</p>
+              ) : (
+                <ul className="seal-list">
+                  {mySeals.map((seal) => {
+                    const meta = SEAL_TYPES.find((item) => item.key === seal.type);
+                    return (
+                      <li key={seal.id} className="seal">
+                        <span className="seal-icon">{meta?.icon}</span>
+                        <div>
+                          <span className="seal-type">{meta?.label}</span>
+                          <p>{seal.content}</p>
+                          <span className="muted tiny">testemunha: {seal.witnessName}</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           )}
 
           {!myStory.revealed && (

@@ -182,8 +182,16 @@ async function loadRooms() {
       const raw = await readFile(path.join(DATA_DIR, file), 'utf8');
       const session = JSON.parse(raw) as CouncilSession;
       if (!session?.code || !session.stage) throw new Error('sala sem código ou etapa');
+      // Migração: sala antiga não tem pessoas separadas das forças.
+      // Nada é descartado: as forças ficam como estão e a lista nasce vazia.
+      let migrated = false;
+      if (!Array.isArray(session.people)) {
+        session.people = [];
+        migrated = true;
+      }
       rooms.set(session.code, session);
       roomFiles.set(session.code, raw);
+      if (migrated) saveRoom(session);
       // Após reiniciar, todos contam como presentes por um tempo: quem conduz
       // não perde o comando só porque o servidor subiu de novo.
       for (const player of session.players) presence.set(presenceKey(session, player.id), now());

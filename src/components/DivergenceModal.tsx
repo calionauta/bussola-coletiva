@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LIMITS } from '../shared';
 import type { ActiveDivergence, CouncilSession, Player } from '../types';
 
 interface Props {
@@ -15,15 +16,25 @@ const DEFAULT_CONTINGENCY = 'A decisão pausa imediatamente para reavaliação d
 /** Alteração 2: registro estruturado de objeção real + canário na mina + guardião. */
 export default function DivergenceModal({ session, me, onClose, onSubmit, pending = false }: Props) {
   const councilors = session.players.filter((p) => p.role === 'councilor');
+  const people = session.people ?? [];
   const [objection, setObjection] = useState('');
-  const [actorId, setActorId] = useState<string>('');
+  // "persono:<id>" / "forca:<id>" vêm das listas; "nova:pessoa" / "nova:forca" pedem texto.
+  const [choice, setChoice] = useState<string>('');
   const [manualActor, setManualActor] = useState('');
   const [canary, setCanary] = useState('');
   const [guardianId, setGuardianId] = useState<string>(me.id);
   const [contingency, setContingency] = useState('');
 
-  const actor = session.materialActors.find((a) => a.id === actorId);
-  const tensionLabel = actor ? actor.label : manualActor.trim();
+  const person = choice.startsWith('persono:')
+    ? people.find((p) => p.id === choice.slice('persono:'.length))
+    : undefined;
+  const actor = choice.startsWith('forca:')
+    ? session.materialActors.find((a) => a.id === choice.slice('forca:'.length))
+    : undefined;
+  const isNewPerson = choice === 'nova:pessoa';
+  const isNewForce = choice === 'nova:forca';
+  const tensionKind: 'person' | 'force' = person || isNewPerson ? 'person' : 'force';
+  const tensionLabel = person?.label ?? actor?.label ?? manualActor.trim();
   const guardian = session.players.find((p) => p.id === guardianId) ?? me;
   const valid = objection.trim().length > 3 && tensionLabel.length > 1 && canary.trim().length > 3;
 
@@ -35,6 +46,7 @@ export default function DivergenceModal({ session, me, onClose, onSubmit, pendin
       objection: objection.trim(),
       tensionActorId: actor ? actor.id : null,
       tensionLabel,
+      tensionKind,
       canary: canary.trim(),
       contingency: contingency.trim() || DEFAULT_CONTINGENCY,
       guardianId: guardian.id,
@@ -71,19 +83,44 @@ export default function DivergenceModal({ session, me, onClose, onSubmit, pendin
 
         <div className="field">
           <span>2 · Ator Responsável pela Tensão</span>
-          <select value={actorId} onChange={(event) => setActorId(event.target.value)}>
-            <option value="">Outra força / papel humano (descrever abaixo)</option>
-            {session.materialActors.map((item) => (
-              <option key={item.id} value={item.id}>
-                ⚙️ {item.label}
-              </option>
-            ))}
+          <select
+            value={choice}
+            onChange={(event) => {
+              setChoice(event.target.value);
+              setManualActor('');
+            }}
+          >
+            <option value="">Escolha da lista ou descreva…</option>
+            {people.length > 0 && (
+              <optgroup label="Pessoas e papéis">
+                {people.map((item) => (
+                  <option key={item.id} value={`persono:${item.id}`}>
+                    👤 {item.label}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {session.materialActors.length > 0 && (
+              <optgroup label="Forças materiais">
+                {session.materialActors.map((item) => (
+                  <option key={item.id} value={`forca:${item.id}`}>
+                    ⚙️ {item.label}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <option value="nova:pessoa">👤 Outra pessoa ou papel (descrever)</option>
+            <option value="nova:forca">⚙️ Outra força material (descrever)</option>
           </select>
-          {!actor && (
+          {(isNewPerson || isNewForce) && (
             <input
               value={manualActor}
-              maxLength={120}
-              placeholder="Ex.: o orçamento · a regra da assembleia · a falta de mãos"
+              maxLength={isNewPerson ? LIMITS.personLabel : LIMITS.actorLabel}
+              placeholder={
+                isNewPerson
+                  ? 'Ex.: meu irmão, que mora perto deles'
+                  : 'Ex.: o aluguel de R$ 2.400'
+              }
               onChange={(event) => setManualActor(event.target.value)}
             />
           )}

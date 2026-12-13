@@ -44,8 +44,6 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
     else if (key === 'context') routeContext.setValue(value);
     else routeTrigger.setValue(value);
   }
-  const councilors = session.players.filter((p) => p.role === 'councilor');
-
   async function addBet() {
     if (!bet.trim() || pending) return;
     // O texto só sai do campo depois que o servidor confirma.
@@ -178,9 +176,17 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
               {session.activeDivergences.map((d) => (
                 <DivergenceCard key={d.id} divergence={d} icon="🚨" showGuardian={false}>
                   <div className="two-col">
-                    <label className="field">
+                    <div className="field">
                       <span>Guardião do Alerta</span>
+                      <p className="guardian-now">
+                        {(() => {
+                          const current =
+                            d.guardianName || session.players.find((p) => p.id === d.guardianId)?.name || '';
+                          return current ? `👤 ${current}` : 'ainda sem guardião';
+                        })()}
+                      </p>
                       <select
+                        aria-label="Trocar quem acompanha este alerta"
                         value={d.guardianId ?? ''}
                         disabled={pending}
                         onChange={(event) => {
@@ -193,14 +199,17 @@ export default function PactView({ session, me, onAct, pending, pendingType }: P
                           });
                         }}
                       >
-                        <option value="">não designado</option>
-                        {councilors.map((player) => (
+                        <option value="">definir guardião</option>
+                        {session.players.map((player) => (
                           <option key={player.id} value={player.id}>
                             {player.avatar} {player.name}
                           </option>
                         ))}
+                        {d.guardianId && !session.players.some((p) => p.id === d.guardianId) && (
+                          <option value={d.guardianId}>{d.guardianName || d.guardianId}</option>
+                        )}
                       </select>
-                    </label>
+                    </div>
                     <label className="field">
                       <span>Ação de Contingência / Mandato de Pausa</span>
                       <input

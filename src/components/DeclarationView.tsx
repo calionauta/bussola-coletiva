@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api';
+import { api, FRAMES } from '../api';
 import { buildFullRecord, type RecordIdentity } from '../rules';
 import type { CouncilSession, Declaration, Player } from '../types';
 import DivergenceCard from './DivergenceCard';
@@ -19,6 +19,27 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
   const [recordIdentity, setRecordIdentity] = useState<RecordIdentity>('pseudonym');
 
   const current = declaration ?? session.declaration;
+  const people = session.people ?? [];
+  const revealedStories = session.stories.filter((story) => story.revealed);
+  const totalItems =
+    session.materialActors.length +
+    people.length +
+    session.cards.length +
+    revealedStories.length +
+    session.seals.length +
+    session.rums.length +
+    session.bets.length +
+    session.activeDivergences.length;
+  const summary = [
+    { label: 'Forças materiais', value: session.materialActors.length },
+    { label: 'Pessoas e papéis', value: people.length },
+    { label: 'Cartas nos 4 quadros', value: session.cards.length },
+    { label: 'Histórias reveladas', value: `${revealedStories.length}/${session.stories.length}` },
+    { label: 'Selos recebidos', value: session.seals.length },
+    { label: 'Rumos', value: session.rums.length },
+    { label: 'Apostas', value: session.bets.length },
+    { label: 'Divergências mantidas', value: session.activeDivergences.length },
+  ];
 
   async function synthesize() {
     setBusy(true);
@@ -130,6 +151,105 @@ export default function DeclarationView({ session, me = null, aiProvidersCount }
           ⚠️ A mesa mudou depois desta ata. Gere de novo para a declaração refletir o conselho de agora.
         </p>
       )}
+
+      <section className="panel decl-summary no-print">
+        <header className="panel-head">
+          <h2>O que a mesa produziu</h2>
+          <span className="count-badge">{totalItems}</span>
+        </header>
+        <p className="muted tiny">Tudo o que o grupo registrou aparece aqui e na ata completa.</p>
+        <div className="summary-grid">
+          {summary.map((item) => (
+            <div key={item.label} className="summary-tile">
+              <strong>{item.value}</strong>
+              <span>{item.label}</span>
+            </div>
+          ))}
+        </div>
+        <details className="summary-details">
+          <summary>Ver o detalhe completo</summary>
+          <div className="summary-sections">
+            <div>
+              <h4>⚙️ Forças materiais</h4>
+              {session.materialActors.length === 0 ? (
+                <p className="muted tiny">Nenhuma registrada.</p>
+              ) : (
+                <ul>{session.materialActors.map((a) => <li key={a.id}>{a.label}</li>)}</ul>
+              )}
+              <h4>👤 Pessoas e papéis</h4>
+              {people.length === 0 ? (
+                <p className="muted tiny">Nenhum registrado.</p>
+              ) : (
+                <ul>{people.map((p) => <li key={p.id}>{p.label}</li>)}</ul>
+              )}
+            </div>
+            <div>
+              <h4>🧩 Quadros do Conselho</h4>
+              {FRAMES.map((frame) => (
+                <div key={frame.key}>
+                  <p className="muted tiny">{frame.icon} {frame.title}</p>
+                  <ul>
+                    {session.cards.filter((card) => card.frame === frame.key).map((card) => (
+                      <li key={card.id}>{card.text} <span className="muted tiny">({card.authorName})</span></li>
+                    ))}
+                    {session.cards.filter((card) => card.frame === frame.key).length === 0 && (
+                      <li className="muted tiny">Nada registrado.</li>
+                    )}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div>
+              <h4>🗣️ Histórias reveladas e selos</h4>
+              {revealedStories.length === 0 ? (
+                <p className="muted tiny">Nenhuma história revelada.</p>
+              ) : (
+                revealedStories.map((story) => (
+                  <div key={story.id}>
+                    <p className="muted tiny">{story.authorName}</p>
+                    <p>{story.mirrored || story.blindDraft}</p>
+                    <ul>
+                      {session.seals.filter((seal) => seal.storyId === story.id).map((seal) => (
+                        <li key={seal.id}>{seal.content} <span className="muted tiny">({seal.witnessName})</span></li>
+                      ))}
+                    </ul>
+                  </div>
+                ))
+              )}
+            </div>
+            <div>
+              <h4>🧭 Rumos</h4>
+              {session.rums.length === 0 ? (
+                <p className="muted tiny">Nenhum rumo.</p>
+              ) : (
+                <ul>{session.rums.map((rum) => <li key={rum.id}>{rum.text}{rum.workedBefore ? ' · já funcionou antes' : ''}</li>)}</ul>
+              )}
+              <h4>🤝 Apostas e rota</h4>
+              <ul>
+                {session.bets.map((bet) => <li key={bet.id}>{bet.text} <span className="muted tiny">({bet.authorName})</span></li>)}
+              </ul>
+              <p className="muted tiny">Rota: {session.route.action || 'ação não definida'} · {session.route.context || 'contexto não definido'} · {session.route.trigger || 'gatilho não definido'}</p>
+            </div>
+            <div>
+              <h4>🚨 Divergências mantidas</h4>
+              {session.activeDivergences.length === 0 ? (
+                <p className="muted tiny">Nenhuma.</p>
+              ) : (
+                session.activeDivergences.map((d) => (
+                  <div key={d.id}>
+                    <p><strong>{d.objection}</strong></p>
+                    <p className="muted tiny">
+                      {d.tensionKind === 'person' ? '👤' : '⚙️'} {d.tensionLabel} · 👤 {d.guardianName || 'sem guardião'}
+                    </p>
+                    <p className="muted tiny">Sinal: {d.canary}</p>
+                    <p className="muted tiny">Contingência: {d.contingency}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </details>
+      </section>
 
       {!current && (
         <div className="pact-columns">

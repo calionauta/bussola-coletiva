@@ -29,6 +29,7 @@ export default function ExpeditionHeader({ session, code, me, onAct, pending, ai
   const advanceRemaining = useCountdown(session?.stageAdvanceEndsAt);
 
   const actors = session?.materialActors ?? [];
+  const people = session?.people ?? [];
   const councilors = session?.players.filter((p) => p.role === 'councilor') ?? [];
   const readyCount = councilors.filter((p) => p.ready).length;
   const host = session?.players.find((p) => p.id === session.hostId) ?? null;
@@ -301,27 +302,44 @@ export default function ExpeditionHeader({ session, code, me, onAct, pending, ai
         <div className={`actors-strip ${open ? 'open' : ''}`}>
           <button type="button" className="actors-toggle" onClick={() => setOpen((v) => !v)}>
             <span className="gear">⚙️</span>
-            <span>Forças Materiais e Infraestruturais Ativas ({actors.length} registradas)</span>
+            <span>
+              Forças materiais ({actors.length})
+              {people.length > 0 ? ` · Pessoas e papéis (${people.length})` : ''}
+            </span>
             <span className="chevron">{open ? '▴' : '▾'}</span>
           </button>
           {open && (
             <div className="actors-body">
-              {actors.length === 0 ? (
+              {actors.length === 0 && people.length === 0 ? (
                 <p className="muted">
-                  Nenhuma força registrada. A mesa ainda não nomeou o que dita seu comportamento.
+                  Nada registrado ainda. A mesa ainda não nomeou o que dita seu comportamento.
                 </p>
               ) : (
-                <ul className="actor-badges">
-                  {actors.map((actor) => (
-                    <li key={actor.id} className="actor-badge" title="Ator não-humano / restrição material">
-                      <span className="gear">⚙️</span>
-                      {actor.label}
-                    </li>
-                  ))}
-                </ul>
+                <>
+                  {actors.length > 0 && (
+                    <ul className="actor-badges">
+                      {actors.map((actor) => (
+                        <li key={actor.id} className="actor-badge" title="Força material">
+                          <span className="gear">⚙️</span>
+                          {actor.label}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {people.length > 0 && (
+                    <ul className="actor-badges">
+                      {people.map((person) => (
+                        <li key={person.id} className="actor-badge person-badge" title="Pessoa ou papel">
+                          <span className="gear">👤</span>
+                          {person.label}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
               )}
               <p className="muted tiny">
-                Estas restrições são o contorno cognitivo do conselho: nenhuma proposta deve ignorá-las.
+                O conselho deve considerar estas forças e estas pessoas antes de propor qualquer caminho.
               </p>
             </div>
           )}

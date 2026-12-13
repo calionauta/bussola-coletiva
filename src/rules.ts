@@ -213,6 +213,20 @@ export function applyAction(session: CouncilSession, action: SessionAction, ctx:
       );
       return { applied: session };
     }
+    case 'addPerson': {
+      const label = action.person.label.trim().slice(0, LIMITS.personLabel);
+      if (!label) return { applied: session };
+      const people = (session.people ??= []);
+      if (people.some((p) => p.label.toLowerCase() === label.toLowerCase())) return { applied: session };
+      people.push({ ...action.person, label });
+      return { applied: session };
+    }
+    case 'removePerson': {
+      session.people = (session.people ?? []).filter(
+        (p) => !(p.id === action.personId && p.createdBy === action.playerId),
+      );
+      return { applied: session };
+    }
     case 'addCard': {
       const text = action.card.text.trim().slice(0, LIMITS.cardText);
       if (!text) return { applied: session };
@@ -230,6 +244,7 @@ export function applyAction(session: CouncilSession, action: SessionAction, ctx:
         ...d,
         objection: d.objection.trim(),
         tensionLabel: d.tensionLabel.trim(),
+        tensionKind: d.tensionKind === 'person' ? 'person' : 'force',
         canary: d.canary.trim(),
         contingency: d.contingency.trim() || 'A decisão pausa imediatamente para reavaliação do conselho.',
         guardianName: d.guardianName.trim() || d.createdByName,
@@ -446,6 +461,7 @@ export function sessionDigest(session: CouncilSession) {
       (p) => `${p.avatar} ${p.name} (${p.role === 'councilor' ? 'conselheiro ativo' : 'ouvinte'})`,
     ),
     forcasMateriais: session.materialActors.map((a) => a.label),
+    pessoasEPapeis: (session.people ?? []).map((p) => p.label),
     quadros: {
       preocupacoes: session.cards.filter((c) => c.frame === 'concerns').map((c) => `${c.authorName}: ${c.text}`),
       dados: session.cards.filter((c) => c.frame === 'data').map((c) => `${c.authorName}: ${c.text}`),
@@ -533,6 +549,12 @@ export function buildLocalDeclaration(session: CouncilSession): string {
     lines.push(session.materialActors.map((a) => `\`${a.label}\``).join(' · '));
   }
   lines.push('');
+  if ((session.people ?? []).length > 0) {
+    lines.push('### Pessoas e Papéis em Jogo');
+    lines.push('');
+    lines.push((session.people ?? []).map((p) => `\`${p.label}\``).join(' · '));
+    lines.push('');
+  }
   lines.push('## Parte B — Matriz de Divergências Mantidas & Protocolos de Interrupção');
   lines.push('');
   lines.push('_As discordâncias legítimas abaixo não foram dissolvidas. Elas ficam em observação ativa._');
@@ -645,6 +667,13 @@ export function buildFullRecord(
   } else {
     lines.push(
       `- **Forças materiais:** ${session.materialActors.map((a) => oneLine(a.label)).join(' · ')}`,
+    );
+  }
+  if ((session.people ?? []).length === 0) {
+    lines.push('- **Pessoas e papéis:** _nenhum registrado._');
+  } else {
+    lines.push(
+      `- **Pessoas e papéis:** ${(session.people ?? []).map((p) => oneLine(p.label)).join(' · ')}`,
     );
   }
   lines.push('');

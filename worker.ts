@@ -133,7 +133,11 @@ async function loadRoomRow(env: Env, code: string): Promise<LoadedRow | null> {
   const row = await env.DB.prepare('SELECT data, updated_at FROM rooms WHERE code = ?').bind(code).first<{ data: string; updated_at: number }>();
   if (!row?.data) return null;
   try {
-    return { data: row.data, session: JSON.parse(row.data) as CouncilSession, updatedAt: Number(row.updated_at ?? now()) };
+    const session = JSON.parse(row.data) as CouncilSession;
+    // Migração: sala gravada antes da separação entre forças e pessoas.
+    // As forças antigas ficam intactas; a lista de pessoas nasce vazia.
+    if (!Array.isArray(session.people)) session.people = [];
+    return { data: row.data, session, updatedAt: Number(row.updated_at ?? now()) };
   } catch (error) {
     console.error(`Sala ${code} ilegível no banco, mantida lá:`, error instanceof Error ? error.message : 'erro desconhecido');
     return null;

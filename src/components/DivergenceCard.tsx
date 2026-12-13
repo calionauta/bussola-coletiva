@@ -19,8 +19,8 @@ export default function DivergenceCard({ divergence: d, icon = '🦜', showGuard
       </header>
       <dl>
         <div>
-          <dt>Força / Ator da tensão</dt>
-          <dd>⚙️ {d.tensionLabel}</dd>
+          <dt>{d.tensionKind === 'person' ? 'Pessoa / papel da tensão' : 'Força material da tensão'}</dt>
+          <dd>{d.tensionKind === 'person' ? '👤' : '⚙️'} {d.tensionLabel}</dd>
         </div>
         <div>
           <dt>Canário na mina</dt>

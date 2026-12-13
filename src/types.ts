@@ -13,8 +13,15 @@ export interface Player {
   storyPassed?: boolean;
 }
 
-/** Ator não-humano / restrição material (ANT: Latour). */
+/** Força material: o que está fora das pessoas e pesa no grupo (custo, regra, distância). */
 export interface MaterialActor {
+  id: string;
+  label: string;
+  createdBy: string;
+}
+
+/** Pessoa ou papel que também age sobre o grupo. Separado das forças materiais. */
+export interface Person {
   id: string;
   label: string;
   createdBy: string;
@@ -26,6 +33,8 @@ export interface ActiveDivergence {
   objection: string;
   tensionActorId: string | null;
   tensionLabel: string;
+  /** Pessoa/papel ou força material: decide o ícone e o texto do ator da tensão. */
+  tensionKind?: 'person' | 'force';
   canary: string;
   contingency: string;
   guardianId: string | null;
@@ -120,6 +129,8 @@ export interface CouncilSession {
   theme: string;
   players: Player[];
   materialActors: MaterialActor[];
+  /** Pessoas e papéis (sala antiga pode não ter: o servidor completa com lista vazia). */
+  people?: Person[];
   activeDivergences: ActiveDivergence[];
   cards: BoardCard[];
   stories: Story[];
@@ -171,6 +182,8 @@ export type SessionAction =
   | { type: 'setTheme'; theme: string }
   | { type: 'addActor'; actor: MaterialActor }
   | { type: 'removeActor'; actorId: string; playerId: string }
+  | { type: 'addPerson'; person: Person }
+  | { type: 'removePerson'; personId: string; playerId: string }
   | { type: 'addCard'; card: BoardCard }
   | { type: 'removeCard'; cardId: string; playerId: string }
   | { type: 'addDivergence'; divergence: ActiveDivergence }

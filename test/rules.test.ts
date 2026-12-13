@@ -387,3 +387,37 @@ describe('histórias: editar e passar', () => {
     expect(s.players.find((p) => p.id === 'guest')?.storyPassed).toBe(false);
   });
 });
+
+describe('forças materiais e pessoas', () => {
+  it('pessoa entra em lista própria, nunca em forças materiais', () => {
+    const s = baseSession();
+    applyAction(s, { type: 'addPerson', person: { id: 'p1', label: 'meu irmão', createdBy: 'host' } }, ctx());
+    expect(s.materialActors).toHaveLength(0);
+    expect(s.people?.map((p) => p.label)).toEqual(['meu irmão']);
+  });
+
+  it('força entra em forças materiais e não cria pessoa', () => {
+    const s = baseSession();
+    applyAction(s, { type: 'addActor', actor: { id: 'a1', label: 'o aluguel', createdBy: 'host' } }, ctx());
+    expect(s.materialActors.map((a) => a.label)).toEqual(['o aluguel']);
+    expect(s.people ?? []).toEqual([]);
+  });
+
+  it('sala antiga sem lista de pessoas recebe lista vazia no primeiro uso', () => {
+    const s = baseSession();
+    delete (s as { people?: unknown }).people;
+    applyAction(s, { type: 'removePerson', personId: 'x', playerId: 'host' }, ctx());
+    expect(s.people).toEqual([]);
+  });
+
+  it('divergência guarda o tipo do ator (pessoa ou força)', () => {
+    const s = baseSession();
+    const divergence = {
+      id: 'd1', objection: 'objeção real', tensionActorId: null, tensionLabel: 'meu irmão',
+      tensionKind: 'person' as const, canary: 'ele para de responder', contingency: 'pausar',
+      guardianId: 'host', guardianName: 'Host', createdBy: 'host', createdByName: 'Host',
+    };
+    applyAction(s, { type: 'addDivergence', divergence }, ctx());
+    expect(s.activeDivergences[0].tensionKind).toBe('person');
+  });
+});
