@@ -68,7 +68,7 @@ p { margin: 0 0 8px; line-height: 1.55; }
 .brand-mark { font-size: 24px; }
 .brand strong { display: block; font-size: 15px; }
 .room-code { font-size: 11px; color: var(--muted); letter-spacing: 0.12em; }
-.hud-theme { margin: 2px 0 0; font-size: 12px; color: var(--amber); max-width: 340px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hud-theme { margin: 2px 0 0; font-size: 12px; color: var(--amber); max-width: 460px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .advance-pill .btn-link { color: #fff; font-size: 11px; }
 .stage-nav { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; }
 .stage-chip {
@@ -228,19 +228,20 @@ textarea { resize: vertical; }
 .theme-text { font-size: 18px; line-height: 1.45; }
 .player-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
 .player-card {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--panel-2);
   border: 1px solid var(--line);
-  flex-wrap: wrap;
 }
+.player-card .player-avatar { grid-row: 1 / span 2; }
 .player-card.is-me { border-color: var(--accent); }
 .player-avatar { font-size: 22px; }
-.player-info { display: grid; flex: 1 1 130px; min-width: 0; }
-.ready-dot { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-left: auto; white-space: nowrap; }
+.player-info { display: grid; min-width: 0; }
+.ready-dot { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); white-space: nowrap; justify-self: start; }
 .ready-dot.on { color: var(--accent); }
 .bell-live { border: 1px solid rgba(245, 182, 66, 0.4); background: var(--amber-soft); border-radius: 10px; padding: 14px; }
 
